@@ -155,7 +155,7 @@ function scramble(el, to, { duration = 900, glyphs = GLYPHS } = {}) {
     ctx.fillStyle = `rgba(${BG},0.3)`;
     ctx.fillRect(0, 0, W, H);
 
-    const R = Math.min(150, W * 0.2);
+    const R = Math.min(75, W * 0.1);
     const R2 = R * R;
     let m = 0;
     ctx.fillStyle = WORD_COLORS[current];
