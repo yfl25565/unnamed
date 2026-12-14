@@ -69,6 +69,8 @@ function scramble(el, to, { duration = 900, glyphs = GLYPHS } = {}) {
   const BG = "11,11,10";
   const WORD_COLORS = ["#ecebe7", "#ff4d2e"];
   const TRANSIT = "#7b8cff";
+  const SPARK_HOT = "#fff3c4";
+  const SPARK = "#ffd166";
 
   let W = 0;
   let H = 0;
@@ -76,11 +78,14 @@ function scramble(el, to, { duration = 900, glyphs = GLYPHS } = {}) {
   let targets = [[], []];
   let particles = [];
   let moving = new Int32Array(0);
+  let sparks = new Int32Array(0);
+  const rings = [];
+  let ringCooldown = 0;
   let current = 0;
   let running = false;
   let visible = true;
   let timer = 0;
-  const pointer = { x: -1e4, y: -1e4 };
+  const pointer = { x: -1e4, y: -1e4, moved: false };
 
   function fontSize(o) {
     let fs = Math.min(W * 0.2, H * 0.34);
@@ -129,9 +134,10 @@ function scramble(el, to, { duration = 900, glyphs = GLYPHS } = {}) {
     const n = Math.max(1, ...targets.map((t) => t.length));
     const old = particles;
     particles = Array.from({ length: n }, (_, i) =>
-      old[i] || { x: rand(0, W), y: rand(0, H), vx: 0, vy: 0, k: rand(0.006, 0.02), i }
+      old[i] || { x: rand(0, W), y: rand(0, H), vx: 0, vy: 0, k: rand(0.006, 0.02), burst: 0, i }
     );
     moving = new Int32Array(n);
+    sparks = new Int32Array(n);
     if (stat) stat.textContent = n.toLocaleString("zh-Hant");
 
     ctx.fillStyle = `rgb(${BG})`;
@@ -155,33 +161,54 @@ function scramble(el, to, { duration = 900, glyphs = GLYPHS } = {}) {
     ctx.fillStyle = `rgba(${BG},0.3)`;
     ctx.fillRect(0, 0, W, H);
 
-    const R = Math.min(150, W * 0.2);
+    // Explosion radius: larger than the old repel ring, scaled to the screen.
+    const R = Math.min(260, Math.max(120, W * 0.22));
     const R2 = R * R;
+    const moved = pointer.moved;
+    pointer.moved = false;
     let m = 0;
+    let s = 0;
+    let blasted = 0;
     ctx.fillStyle = WORD_COLORS[current];
 
     for (let n = 0; n < particles.length; n++) {
       const p = particles[n];
       const tp = t[p.i % len];
-      p.vx += (tp.x - p.x) * p.k;
-      p.vy += (tp.y - p.y) * p.k;
+      const free = p.burst > 0;
+      const k = free ? p.k * 0.12 : p.k;
+      p.vx += (tp.x - p.x) * k;
+      p.vy += (tp.y - p.y) * k;
 
       const dx = p.x - pointer.x;
       const dy = p.y - pointer.y;
       const d2 = dx * dx + dy * dy;
-      if (d2 < R2) {
+      if (d2 < R2 && !free) {
         const d = Math.sqrt(d2) || 1;
-        const f = (1 - d / R) ** 2 * 9;
-        p.vx += (dx / d) * f;
-        p.vy += (dy / d) * f;
+        if (moved) {
+          // Blast outward with some spread; the particle then drifts back loosely.
+          const a = Math.atan2(dy, dx) + rand(-0.6, 0.6);
+          const f = (0.35 + (1 - d / R)) * rand(10, 20);
+          p.vx += Math.cos(a) * f;
+          p.vy += Math.sin(a) * f;
+          p.burst = Math.round(rand(26, 50));
+          blasted++;
+        } else {
+          const f = (1 - d / R) ** 2 * 4;
+          p.vx += (dx / d) * f;
+          p.vy += (dy / d) * f;
+        }
       }
 
-      p.vx *= 0.86;
-      p.vy *= 0.86;
+      const damp = p.burst > 0 ? 0.93 : 0.86;
+      p.vx *= damp;
+      p.vy *= damp;
       p.x += p.vx;
       p.y += p.vy;
 
-      if (p.vx * p.vx + p.vy * p.vy < 0.4) ctx.fillRect(p.x, p.y, size, size);
+      if (p.burst > 0) {
+        p.burst--;
+        sparks[s++] = n;
+      } else if (p.vx * p.vx + p.vy * p.vy < 0.4) ctx.fillRect(p.x, p.y, size, size);
       else moving[m++] = n;
     }
 
@@ -189,6 +216,30 @@ function scramble(el, to, { duration = 900, glyphs = GLYPHS } = {}) {
     for (let j = 0; j < m; j++) {
       const p = particles[moving[j]];
       ctx.fillRect(p.x, p.y, size, size);
+    }
+
+    for (let j = 0; j < s; j++) {
+      const p = particles[sparks[j]];
+      ctx.fillStyle = p.burst > 30 ? SPARK_HOT : p.burst > 14 ? SPARK : TRANSIT;
+      ctx.fillRect(p.x, p.y, size * 1.15, size * 1.15);
+    }
+
+    // Shockwave rings.
+    if (ringCooldown > 0) ringCooldown--;
+    if (blasted > 12 && ringCooldown === 0) {
+      rings.push({ x: pointer.x, y: pointer.y, r: R * 0.25, a: 0.55 });
+      ringCooldown = 10;
+    }
+    ctx.lineWidth = 1.5;
+    for (let j = rings.length - 1; j >= 0; j--) {
+      const ring = rings[j];
+      ctx.strokeStyle = `rgba(255,209,102,${ring.a.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(ring.x, ring.y, ring.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ring.r += R * 0.06;
+      ring.a *= 0.88;
+      if (ring.a < 0.03) rings.splice(j, 1);
     }
   }
 
@@ -224,11 +275,16 @@ function scramble(el, to, { duration = 900, glyphs = GLYPHS } = {}) {
     schedule();
   }
 
-  section.addEventListener("pointermove", (e) => {
+  function aim(e) {
     const r = section.getBoundingClientRect();
-    pointer.x = e.clientX - r.left;
-    pointer.y = e.clientY - r.top;
-  });
+    const x = e.clientX - r.left;
+    const y = e.clientY - r.top;
+    if (e.type === "pointerdown" || Math.abs(x - pointer.x) + Math.abs(y - pointer.y) > 1) pointer.moved = true;
+    pointer.x = x;
+    pointer.y = y;
+  }
+  section.addEventListener("pointermove", aim);
+  section.addEventListener("pointerdown", aim);
   section.addEventListener("pointerleave", () => {
     pointer.x = pointer.y = -1e4;
   });
@@ -262,7 +318,7 @@ function scramble(el, to, { duration = 900, glyphs = GLYPHS } = {}) {
   });
 
   if (window.matchMedia("(pointer: coarse)").matches) {
-    document.querySelector(".hero .hint").textContent = "用手指劃過粒子・點一下切換";
+    document.querySelector(".hero .hint").textContent = "用手指劃過，粒子會炸開・點一下切換";
   }
 
   build();
