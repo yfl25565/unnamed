@@ -84,7 +84,6 @@ function scramble(el, to, { duration = 900, glyphs = GLYPHS } = {}) {
   let current = 0;
   let running = false;
   let visible = true;
-  let timer = 0;
   const pointer = { x: -1e4, y: -1e4, moved: false };
 
   function fontSize(o) {
@@ -259,11 +258,6 @@ function scramble(el, to, { duration = 900, glyphs = GLYPHS } = {}) {
     running = false;
   }
 
-  function schedule() {
-    clearTimeout(timer);
-    if (!reduceMotion) timer = setTimeout(() => setWord(1 - current), 4800);
-  }
-
   function setWord(idx) {
     current = idx;
     scramble(label, WORDS[idx]);
@@ -272,7 +266,6 @@ function scramble(el, to, { duration = 900, glyphs = GLYPHS } = {}) {
       p.vx += rand(-7, 7);
       p.vy += rand(-7, 7);
     }
-    schedule();
   }
 
   function aim(e) {
@@ -322,7 +315,6 @@ function scramble(el, to, { duration = 900, glyphs = GLYPHS } = {}) {
   }
 
   build();
-  schedule();
   start();
 })();
 
