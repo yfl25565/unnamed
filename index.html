@@ -4,14 +4,84 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>unnamed</title>
+  <meta name="description" content="NOTHING ≈ UNNAMED — 一個還沒有名字的地方。">
+  <meta name="theme-color" content="#0b0b0a">
+  <script>document.documentElement.classList.add("js");</script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div class="grain" aria-hidden="true"></div>
+  <div class="dim" aria-hidden="true"></div>
+
+  <header class="hero" id="hero">
+    <canvas id="particles" aria-hidden="true"></canvas>
+    <div class="topbar">
+      <span>unnamed</span>
+      <span>N ≈ U</span>
+    </div>
+    <div class="hero-ui">
+      <p class="eyebrow">一個還沒有名字的地方</p>
+      <h1 class="scramble" id="scramble" aria-label="NOTHING 與 UNNAMED">NOTHING</h1>
+      <p class="hint">移動滑鼠撥開粒子・點一下切換</p>
+    </div>
+    <a class="scroll-cue" href="#flip" aria-label="往下看">↓</a>
+  </header>
+
   <main>
-    <h1>unnamed</h1>
-    <p>一個還沒有名字的地方。</p>
-    <button id="count" type="button">0</button>
+    <section class="block reveal" id="flip">
+      <h2 class="label">01 — 七個字母</h2>
+      <div class="flip-row" id="flipRow"></div>
+      <p class="note">NOTHING 和 UNNAMED 都剛好七個字母，也都有兩個 N。把滑鼠滑過字母，或點一下。</p>
+      <button class="ghost" id="flipAll" type="button">全部翻面</button>
+    </section>
+
+    <section class="block reveal">
+      <h2 class="label">02 — 底下藏著什麼</h2>
+      <div class="spot" id="spot">
+        <div class="spot-layer spot-base">NOTHING</div>
+        <div class="spot-layer spot-reveal" aria-hidden="true">UNNAMED</div>
+      </div>
+      <p class="note">什麼都沒有的地方，其實只是還沒被命名。</p>
+    </section>
+
+    <div class="bands" aria-hidden="true">
+      <div class="band band-a"><div class="track"></div></div>
+      <div class="band band-b"><div class="track"></div></div>
+    </div>
+
+    <section class="block reveal">
+      <h2 class="label">03 — 給虛無取名</h2>
+      <output class="name-out" id="nameOut">（未命名）</output>
+      <form class="name-form" id="nameForm">
+        <input id="nameInput" maxlength="24" placeholder="自己取一個名字，或留空讓它隨機…" autocomplete="off" aria-label="名字">
+        <button type="submit" class="primary">命名</button>
+        <button type="button" class="ghost" id="nameRandom">隨機</button>
+      </form>
+      <p class="note" id="namedCount"></p>
+      <ul class="named" id="namedList"></ul>
+    </section>
+
+    <section class="block reveal">
+      <h2 class="label">04 — 什麼都不做</h2>
+      <div class="idle" id="idle">
+        <div class="idle-time" id="idleTime">00:00.0</div>
+        <p class="idle-msg" id="idleMsg">別動。</p>
+        <p class="note">最久紀錄：<span id="idleBest">00:00.0</span>・動一下滑鼠、捲動或按鍵就會重來。</p>
+      </div>
+    </section>
+
+    <section class="block reveal center">
+      <h2 class="label">05 — 一個什麼都不做的按鈕</h2>
+      <button id="count" class="nothing-btn" type="button" aria-describedby="countNote">0</button>
+      <p class="note" id="countNote">你已經按了它 <span id="countText">0</span> 次。什麼都沒有發生。</p>
+    </section>
   </main>
+
+  <footer>
+    <span>NOTHING ≈ UNNAMED</span>
+    <span>這一頁由 <span id="pcount">0</span> 個沒有名字的點組成</span>
+  </footer>
+
   <script src="script.js"></script>
 </body>
 </html>
