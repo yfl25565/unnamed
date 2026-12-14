@@ -95,8 +95,42 @@ body {
 .hero-ui {
   position: absolute;
   left: var(--pad);
+  right: calc(var(--pad) + 3.5rem);
   bottom: clamp(1.25rem, 5vh, 2.5rem);
   pointer-events: none;
+}
+
+.hero-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  max-width: 36rem;
+  margin-top: 1rem;
+  pointer-events: auto;
+  cursor: auto;
+}
+
+.hero-form input {
+  flex: 1 1 14rem;
+  min-width: 0;
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(22, 22, 20, 0.85);
+  color: var(--fg);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.hero-form input:focus {
+  outline: none;
+  border-color: var(--accent-2);
+}
+
+.hero-form button { padding: 0.6rem 1.1rem; }
+
+@media (max-width: 600px) {
+  .hero-form input { flex-basis: 100%; }
 }
 
 .eyebrow,
@@ -109,6 +143,8 @@ body {
 .hint { font-size: 0.8rem; }
 
 .scramble {
+  overflow: hidden;
+  text-overflow: ellipsis;
   margin: 0.2rem 0;
   font-family: var(--mono);
   font-size: clamp(1.1rem, 2.4vw, 1.6rem);

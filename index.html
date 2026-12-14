@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>unnamed</title>
-  <meta name="claude:search" content="A dark, experimental single-page site that plays with the words NOTHING and UNNAMED. Particle text morphs between the two words on click and scatters around the cursor, letter tiles flip from one word to the other, and a spotlight reveals UNNAMED hidden under NOTHING. Also has scrolling marquee bands, a random name generator, an idle timer and a button that does nothing.">
+  <meta name="claude:search" content="A dark, experimental single-page site that plays with the words NOTHING and UNNAMED. Particle text morphs between the two words on click and scatters around the cursor, letter tiles flip from one word to the other, and a spotlight reveals UNNAMED hidden under NOTHING. Visitors can type their own text, Chinese included, for the particles to spell. Also has scrolling marquee bands, a random name generator, an idle timer and a button that does nothing.">
   <meta name="description" content="NOTHING ≈ UNNAMED — 一個還沒有名字的地方。">
   <meta name="theme-color" content="#0b0b0a">
   <script>document.documentElement.classList.add("js");</script>
@@ -24,6 +24,11 @@
       <p class="eyebrow">一個還沒有名字的地方</p>
       <h1 class="scramble" id="scramble" aria-label="NOTHING 與 UNNAMED">NOTHING</h1>
       <p class="hint">移動滑鼠撥開粒子・點一下切換</p>
+      <form class="hero-form" id="heroForm">
+        <input id="heroInput" maxlength="120" placeholder="輸入想顯示的字，用 / 分隔可以輪流切換" autocomplete="off" aria-label="要顯示的文字">
+        <button type="submit" class="primary">顯示</button>
+        <button type="button" class="ghost" id="heroReset">還原</button>
+      </form>
     </div>
     <a class="scroll-cue" href="#flip" aria-label="往下看">↓</a>
   </header>

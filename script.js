@@ -67,7 +67,7 @@ function scramble(el, to, { duration = 900, glyphs = GLYPHS } = {}) {
   const stat = document.getElementById("pcount");
 
   const BG = "11,11,10";
-  const WORD_COLORS = ["#ecebe7", "#ff4d2e"];
+  const WORD_COLORS = ["#ecebe7", "#ff4d2e", "#7b8cff", "#ffd166"];
   const TRANSIT = "#7b8cff";
   const MAX_V = 1.6;
 
@@ -81,23 +81,81 @@ function scramble(el, to, { duration = 900, glyphs = GLYPHS } = {}) {
   let running = false;
   let visible = true;
   const pointer = { x: -1e4, y: -1e4 };
+  const form = document.getElementById("heroForm");
+  const input = document.getElementById("heroInput");
 
-  function fontSize(o) {
-    let fs = Math.min(W * 0.2, H * 0.34);
-    o.font = `900 ${fs}px ${FONT_STACK}`;
-    const widest = Math.max(...WORDS.map((w) => o.measureText(w).width));
-    const maxW = W * 0.88;
-    if (widest > maxW) fs *= maxW / widest;
-    return fs;
+  // The words the particles spell. Separate several with "/" to cycle through them on click.
+  const MAX_WORDS = 6;
+  const MAX_CHARS = 20;
+  function parseWords(text) {
+    return String(text || "")
+      .split(/[/／]/)
+      .map((w) => [...w.trim()].slice(0, MAX_CHARS).join(""))
+      .filter(Boolean)
+      .slice(0, MAX_WORDS);
   }
 
-  function sample(o, word, fs, gap) {
+  function initialWords() {
+    const fromUrl = parseWords(new URLSearchParams(location.search).get("text"));
+    if (fromUrl.length) return fromUrl;
+    try {
+      const saved = JSON.parse(load("heroWords") || "null");
+      if (Array.isArray(saved)) {
+        const words = parseWords(saved.filter((w) => typeof w === "string").join("/"));
+        if (words.length) return words;
+      }
+    } catch { /* ignore bad saved data */ }
+    return [...WORDS];
+  }
+
+  let words = initialWords();
+  const colorOf = (idx) => WORD_COLORS[idx % WORD_COLORS.length];
+
+  // Ways to lay a word out: one line, or two lines when that lets it be larger.
+  // Words with spaces break at the space nearest the middle; CJK text can break anywhere;
+  // a single Latin word never breaks.
+  function layouts(word) {
+    const chars = [...word];
+    const options = [[word]];
+    const spaces = chars.map((c, i) => (/\s/.test(c) ? i : -1)).filter((i) => i > 0);
+    if (spaces.length) {
+      const mid = chars.length / 2;
+      const at = spaces.reduce((a, b) => (Math.abs(b - mid) < Math.abs(a - mid) ? b : a));
+      options.push([chars.slice(0, at).join("").trim(), chars.slice(at).join("").trim()]);
+    } else if (chars.length >= 4 && !/[A-Za-z0-9]/.test(word)) {
+      const at = Math.ceil(chars.length / 2);
+      options.push([chars.slice(0, at).join(""), chars.slice(at).join("")]);
+    }
+    return options;
+  }
+
+  function fit(o, lines) {
+    const base = 100;
+    o.font = `900 ${base}px ${FONT_STACK}`;
+    const widest = Math.max(...lines.map((l) => o.measureText(l).width)) || 1;
+    const byWidth = (W * 0.88 * base) / widest;
+    const byHeight = lines.length === 1 ? Math.min(W * 0.2, H * 0.34) : (H * 0.5) / (lines.length * 1.1);
+    return Math.min(byWidth, byHeight);
+  }
+
+  function sample(o, word) {
+    let lines = [word];
+    let fs = 0;
+    for (const option of layouts(word)) {
+      const size = fit(o, option);
+      if (size > fs * 1.15) {
+        fs = size;
+        lines = option;
+      }
+    }
+    const gap = Math.max(3, Math.round(fs / 38));
     o.clearRect(0, 0, W, H);
     o.font = `900 ${fs}px ${FONT_STACK}`;
     o.textAlign = "center";
     o.textBaseline = "middle";
     o.fillStyle = "#fff";
-    o.fillText(word, W / 2, H * 0.47);
+    const lh = fs * 1.1;
+    lines.forEach((line, i) => o.fillText(line, W / 2, H * 0.45 + (i - (lines.length - 1) / 2) * lh));
     const data = o.getImageData(0, 0, W, H).data;
     const pts = [];
     for (let y = 0; y < H; y += gap) {
@@ -105,7 +163,9 @@ function scramble(el, to, { duration = 900, glyphs = GLYPHS } = {}) {
         if (data[(y * W + x) * 4 + 3] > 140) pts.push({ x: x + rand(-0.6, 0.6), y: y + rand(-0.6, 0.6) });
       }
     }
-    return shuffle(pts);
+    shuffle(pts);
+    pts.size = Math.max(1.4, gap * 0.62);
+    return pts;
   }
 
   function build() {
@@ -121,10 +181,13 @@ function scramble(el, to, { duration = 900, glyphs = GLYPHS } = {}) {
     off.width = W;
     off.height = H;
     const o = off.getContext("2d", { willReadFrequently: true });
-    const fs = fontSize(o);
-    const gap = Math.max(3, Math.round(fs / 38));
-    size = Math.max(1.4, gap * 0.62);
-    targets = WORDS.map((w) => sample(o, w, fs, gap));
+    // A word with no visible ink (only spaces, an unsupported glyph) falls back to "∅".
+    targets = words.map((w) => {
+      const pts = sample(o, w);
+      return pts.length ? pts : sample(o, "∅");
+    });
+    if (current >= words.length) current = 0;
+    size = targets[current].size;
 
     const n = Math.max(1, ...targets.map((t) => t.length));
     const old = particles;
@@ -143,7 +206,7 @@ function scramble(el, to, { duration = 900, glyphs = GLYPHS } = {}) {
     const t = targets[current];
     ctx.fillStyle = `rgb(${BG})`;
     ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = WORD_COLORS[current];
+    ctx.fillStyle = colorOf(current);
     for (const p of t) ctx.fillRect(p.x, p.y, size, size);
   }
 
@@ -158,7 +221,7 @@ function scramble(el, to, { duration = 900, glyphs = GLYPHS } = {}) {
     const R = Math.min(75, W * 0.1);
     const R2 = R * R;
     let m = 0;
-    ctx.fillStyle = WORD_COLORS[current];
+    ctx.fillStyle = colorOf(current);
 
     for (let n = 0; n < particles.length; n++) {
       const p = particles[n];
@@ -224,7 +287,8 @@ function scramble(el, to, { duration = 900, glyphs = GLYPHS } = {}) {
 
   function setWord(idx) {
     current = idx;
-    scramble(label, WORDS[idx]);
+    size = targets[idx].size;
+    scramble(label, words[idx]);
     if (reduceMotion) drawStatic();
     else for (const p of particles) {
       p.vx += rand(-7, 7);
@@ -241,8 +305,8 @@ function scramble(el, to, { duration = 900, glyphs = GLYPHS } = {}) {
     pointer.x = pointer.y = -1e4;
   });
   section.addEventListener("click", (e) => {
-    if (e.target.closest("a")) return;
-    setWord(1 - current);
+    if (e.target.closest("a, form")) return;
+    setWord((current + 1) % words.length);
   });
 
   let resizeTimer = 0;
@@ -268,6 +332,32 @@ function scramble(el, to, { duration = 900, glyphs = GLYPHS } = {}) {
     if (document.hidden) stop();
     else start();
   });
+
+  function setWords(list, save) {
+    words = list.length ? list : [...WORDS];
+    current = 0;
+    if (save) store("heroWords", JSON.stringify(words));
+    label.setAttribute("aria-label", words.join(" / "));
+    input.value = words.join(" / ");
+    build();
+    setWord(0);
+  }
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const list = parseWords(input.value);
+    setWords(list.length ? list : [...WORDS], true);
+    input.blur();
+  });
+
+  document.getElementById("heroReset").addEventListener("click", () => {
+    try { localStorage.removeItem("heroWords"); } catch { /* ignore */ }
+    setWords([...WORDS], false);
+  });
+
+  input.value = words.join(" / ");
+  label.textContent = words[0];
+  label.setAttribute("aria-label", words.join(" / "));
 
   if (window.matchMedia("(pointer: coarse)").matches) {
     document.querySelector(".hero .hint").textContent = "用手指劃過粒子・點一下切換";
