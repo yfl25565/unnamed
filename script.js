@@ -69,6 +69,7 @@ function scramble(el, to, { duration = 900, glyphs = GLYPHS } = {}) {
   const BG = "11,11,10";
   const WORD_COLORS = ["#ecebe7", "#ff4d2e"];
   const TRANSIT = "#7b8cff";
+  const MAX_V = 1.6;
 
   let W = 0;
   let H = 0;
@@ -162,17 +163,31 @@ function scramble(el, to, { duration = 900, glyphs = GLYPHS } = {}) {
     for (let n = 0; n < particles.length; n++) {
       const p = particles[n];
       const tp = t[p.i % len];
-      p.vx += (tp.x - p.x) * p.k;
-      p.vy += (tp.y - p.y) * p.k;
-
+      // Inside the cursor circle the pull back to the letter fades out and a soft
+      // push eases the particle toward the circle's edge, so it drifts out slowly.
+      let pull = 1;
       const dx = p.x - pointer.x;
       const dy = p.y - pointer.y;
       const d2 = dx * dx + dy * dy;
       if (d2 < R2) {
         const d = Math.sqrt(d2) || 1;
-        const f = (1 - d / R) ** 2 * 9;
+        pull = Math.min(Math.max((d - R * 0.8) / (R * 0.2), 0), 1);
+        const f = (R - d) * 0.003;
         p.vx += (dx / d) * f;
         p.vy += (dy / d) * f;
+      }
+
+      p.vx += (tp.x - p.x) * p.k * pull;
+      p.vy += (tp.y - p.y) * p.k * pull;
+
+      if (d2 < R2) {
+        // Speed limit inside the circle keeps the parting slow and steady.
+        const v2 = p.vx * p.vx + p.vy * p.vy;
+        if (v2 > MAX_V * MAX_V) {
+          const sc = MAX_V / Math.sqrt(v2);
+          p.vx *= sc;
+          p.vy *= sc;
+        }
       }
 
       p.vx *= 0.86;
