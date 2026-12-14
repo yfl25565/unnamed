@@ -518,6 +518,97 @@ body {
   }
 }
 
+/* ---------- 67 easter egg ---------- */
+
+.six7 {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  overflow: hidden;
+  background: rgba(11, 11, 10, 0.92);
+  pointer-events: none;
+  transition: opacity 0.4s;
+  animation: six7-in 0.25s ease-out;
+}
+
+.six7[hidden] { display: none; }
+.six7.out { opacity: 0; }
+
+@keyframes six7-in {
+  from { opacity: 0; transform: scale(1.08); }
+}
+
+.six7-pair {
+  display: flex;
+  gap: clamp(1rem, 6vw, 4rem);
+}
+
+.six7-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: six7-weigh 0.42s ease-in-out infinite alternate;
+}
+
+.six7-r { animation-delay: -0.42s; }
+
+@keyframes six7-weigh {
+  from { transform: translateY(-14%); }
+  to { transform: translateY(14%); }
+}
+
+.six7-num {
+  font-size: clamp(7rem, 34vw, 22rem);
+  font-weight: 900;
+  line-height: 0.85;
+  color: var(--accent);
+}
+
+.six7-r .six7-num { color: #ffd166; }
+
+.six7-hand {
+  display: inline-block;
+  margin-top: -0.05em;
+  font-size: clamp(3rem, 12vw, 7rem);
+  line-height: 1;
+}
+
+.six7-l .six7-hand { transform: scaleX(-1); }
+
+.six7-text {
+  margin: 1.5rem 0 0;
+  font-family: var(--mono);
+  font-size: clamp(1rem, 3vw, 1.6rem);
+  font-weight: 700;
+  letter-spacing: 0.4em;
+  animation: six7-jitter 0.2s steps(2) infinite;
+}
+
+@keyframes six7-jitter {
+  50% { transform: translate(2px, -2px) rotate(-1deg); }
+}
+
+.six7-rain span {
+  position: absolute;
+  top: -15vh;
+  font-weight: 900;
+  animation: six7-fall linear forwards;
+}
+
+@keyframes six7-fall {
+  to { transform: translateY(135vh) rotate(var(--rot, 0deg)); }
+}
+
+.nothing-btn.six7-btn { animation: six7-wiggle 0.21s ease-in-out infinite alternate; }
+
+@keyframes six7-wiggle {
+  from { transform: rotate(-12deg); }
+  to { transform: rotate(12deg); }
+}
+
 /* ---------- footer ---------- */
 
 footer {
@@ -534,6 +625,6 @@ footer {
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .grain, .scroll-cue, .track { animation: none; }
+  .grain, .scroll-cue, .track, .six7, .six7-side, .six7-text, .six7-rain, .nothing-btn.six7-btn { animation: none; }
   .js .reveal { transition: none; }
 }

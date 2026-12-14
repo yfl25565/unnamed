@@ -668,11 +668,70 @@ document.querySelectorAll(".band .track").forEach((track, i) => {
     document.body.append(s);
   }
 
+  // Easter egg: whenever the count contains "67" (67, 167, 670…), SIX SEVEN.
+  const six7 = document.getElementById("six7");
+  const rain = six7.querySelector(".six7-rain");
+  let six7Timer = 0;
+  let audio = null;
+
+  function dootDoot() {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      const now = audio.currentTime;
+      [[0, 392], [0.18, 523.25]].forEach(([at, freq]) => {
+        const osc = audio.createOscillator();
+        const gain = audio.createGain();
+        osc.type = "square";
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.0001, now + at);
+        gain.gain.exponentialRampToValueAtTime(0.05, now + at + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + at + 0.14);
+        osc.connect(gain).connect(audio.destination);
+        osc.start(now + at);
+        osc.stop(now + at + 0.16);
+      });
+    } catch { /* no audio: the visuals still play */ }
+  }
+
+  function sixSeven() {
+    clearTimeout(six7Timer);
+    six7.classList.remove("out");
+    six7.hidden = false;
+    button.classList.add("six7-btn");
+    dootDoot();
+
+    if (!reduceMotion) {
+      rain.replaceChildren(
+        ...Array.from({ length: 28 }, () => {
+          const s = document.createElement("span");
+          s.textContent = "67";
+          s.style.left = `${rand(0, 96)}%`;
+          s.style.fontSize = `${rand(1.2, 4).toFixed(2)}rem`;
+          s.style.color = pick(["#ff4d2e", "#ffd166", "#ecebe7", "#7b8cff"]);
+          s.style.animationDuration = `${rand(1.4, 2.8).toFixed(2)}s`;
+          s.style.animationDelay = `${rand(0, 0.9).toFixed(2)}s`;
+          s.style.setProperty("--rot", `${rand(-260, 260).toFixed(0)}deg`);
+          return s;
+        })
+      );
+    }
+
+    six7Timer = setTimeout(() => {
+      six7.classList.add("out");
+      button.classList.remove("six7-btn");
+      six7Timer = setTimeout(() => {
+        six7.hidden = true;
+        rain.replaceChildren();
+      }, 400);
+    }, 3000);
+  }
+
   button.addEventListener("click", () => {
     count += 1;
     store("count", count);
     render();
-    poof();
+    if (String(count).includes("67")) sixSeven();
+    else poof();
   });
 
   render();
