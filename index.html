@@ -24,9 +24,9 @@
     <div class="hero-ui">
       <p class="eyebrow">一個還沒有名字的地方</p>
       <h1 class="scramble" id="scramble" aria-label="NOTHING 與 UNNAMED">NOTHING</h1>
-      <p class="hint">移動滑鼠撥開粒子・點一下切換</p>
+      <p class="hint">動動滑鼠，點一下</p>
       <form class="hero-form" id="heroForm">
-        <input id="heroInput" maxlength="120" placeholder="輸入想顯示的字，用 / 分隔可以輪流切換" autocomplete="off" aria-label="要顯示的文字">
+        <input id="heroInput" maxlength="120" placeholder="寫一些字，用 / 隔開" autocomplete="off" aria-label="要顯示的文字">
         <button type="submit" class="primary">顯示</button>
         <button type="button" class="ghost" id="heroReset">還原</button>
       </form>
@@ -38,7 +38,7 @@
     <section class="block reveal" id="flip">
       <h2 class="label">01 — 七個字母</h2>
       <div class="flip-row" id="flipRow"></div>
-      <p class="note">NOTHING 和 UNNAMED 都剛好七個字母，也都有兩個 N。把滑鼠滑過字母，或點一下。</p>
+      <p class="note">都是七個字母，都有兩個 N。滑過去，或點一下。</p>
       <button class="ghost" id="flipAll" type="button">全部翻面</button>
     </section>
 
@@ -48,7 +48,7 @@
         <div class="spot-layer spot-base">NOTHING</div>
         <div class="spot-layer spot-reveal" aria-hidden="true">UNNAMED</div>
       </div>
-      <p class="note">什麼都沒有的地方，其實只是還沒被命名。</p>
+      <p class="note">沒有東西，只是還沒有名字。</p>
     </section>
 
     <div class="bands" aria-hidden="true">
@@ -60,7 +60,7 @@
       <h2 class="label">03 — 給虛無取名</h2>
       <output class="name-out" id="nameOut">（未命名）</output>
       <form class="name-form" id="nameForm">
-        <input id="nameInput" maxlength="24" placeholder="自己取一個名字，或留空讓它隨機…" autocomplete="off" aria-label="名字">
+        <input id="nameInput" maxlength="24" placeholder="取一個名字" autocomplete="off" aria-label="名字">
         <button type="submit" class="primary">命名</button>
         <button type="button" class="ghost" id="nameRandom">隨機</button>
       </form>
@@ -73,14 +73,14 @@
       <div class="idle" id="idle">
         <div class="idle-time" id="idleTime">00:00.0</div>
         <p class="idle-msg" id="idleMsg">別動。</p>
-        <p class="note">最久紀錄：<span id="idleBest">00:00.0</span>・動一下滑鼠、捲動或按鍵就會重來。</p>
+        <p class="note">最久：<span id="idleBest">00:00.0</span>・一動就重來。</p>
       </div>
     </section>
 
     <section class="block reveal center">
       <h2 class="label">05 — 一個什麼都不做的按鈕</h2>
       <button id="count" class="nothing-btn" type="button" aria-describedby="countNote">0</button>
-      <p class="note" id="countNote">你已經按了它 <span id="countText">0</span> 次。什麼都沒有發生。</p>
+      <p class="note" id="countNote">按了 <span id="countText">0</span> 次。沒事發生。</p>
     </section>
 
     <section class="block reveal" id="forecast">
@@ -99,22 +99,22 @@
     <section class="block reveal">
       <h2 class="label">07 — 黑洞</h2>
       <div class="bh" id="bh">
-        <canvas id="bhCanvas" aria-label="一個會吞掉文字的黑洞，點空白處丟東西進去，拖曳可以移動黑洞"></canvas>
-        <p class="bh-count">已吞掉 <span id="bhCount">0</span> 個東西</p>
+        <canvas id="bhCanvas" aria-label="會吞字的黑洞"></canvas>
+        <p class="bh-count">吞了 <span id="bhCount">0</span> 個</p>
       </div>
       <form class="name-form" id="bhForm">
-        <input id="bhInput" maxlength="80" placeholder="想丟掉什麼？例如：星期一 / 焦慮 / 期末考" autocomplete="off" aria-label="要丟進黑洞的詞">
+        <input id="bhInput" maxlength="80" placeholder="丟一些東西" autocomplete="off" aria-label="要丟進黑洞的詞">
         <button type="submit" class="primary">丟進去</button>
       </form>
       <p class="bh-msg" id="bhMsg" aria-live="polite"></p>
-      <p class="note">在上面輸入想丟掉的詞，用 / 分隔可以一次丟好幾個。點空白的地方會隨便丟東西進去，用滑鼠可以拖著黑洞走。靠得太近的字會被拉長。吃得越多它越大，不吃東西會慢慢縮小。</p>
+      <p class="note">用 / 隔開可以丟很多個。點空白處也能丟，滑鼠可以拖著黑洞走。吃越多越大，不吃會變小。</p>
     </section>
 
     <section class="block reveal">
       <h2 class="label">08 — 寄給虛無的信</h2>
       <form class="letter" id="letterForm">
         <div class="letter-wrap">
-          <textarea id="letterText" rows="5" maxlength="400" placeholder="寫點什麼給虛無。寄出之後，這封信不會被存在任何地方。" aria-label="信的內容"></textarea>
+          <textarea id="letterText" rows="5" maxlength="400" placeholder="寫一些東西" aria-label="信的內容"></textarea>
           <div class="letter-fly" id="letterFly" aria-hidden="true"></div>
         </div>
         <button type="submit" class="primary">寄出</button>
@@ -124,10 +124,10 @@
 
     <section class="block reveal">
       <h2 class="label">09 — 上一次的你</h2>
-      <p class="ghost-stat" id="ghostLast">這是你第一次來，或者上一次你沒有動過滑鼠。</p>
-      <p class="ghost-now">這一次到目前為止，你的滑鼠走了 <strong id="ghostNow">0.00</strong> 公尺。</p>
-      <button type="button" class="ghost" id="ghostReplay" hidden>重播上一次的你</button>
-      <p class="note">這一頁會記住你滑鼠走過的路（只存在你自己的瀏覽器裡）。下次打開時，一個藍色的點會照著上一次的路線再走一遍。</p>
+      <p class="ghost-stat" id="ghostLast">第一次來。</p>
+      <p class="ghost-now">這一次：走了 <strong id="ghostNow">0.00</strong> 公尺。</p>
+      <button type="button" class="ghost" id="ghostReplay" hidden>再看一次</button>
+      <p class="note">會記住你滑鼠走過的路，只存在你的瀏覽器裡。下次來，藍點會再走一遍。</p>
     </section>
 
     <section class="abyss" id="abyss" aria-label="虛無的深處">
@@ -135,14 +135,14 @@
         <p class="label">∞ — 虛無的深處</p>
         <p class="abyss-msg" id="abyssMsg">往下捲。</p>
         <p class="abyss-depth">深度 <span id="abyssDepth">0</span> 公尺</p>
-        <p class="abyss-end" id="abyssEnd" hidden>你到過這裡 <span id="abyssCount">0</span> 次。<a href="#hero">回到上面 ↑</a></p>
+        <p class="abyss-end" id="abyssEnd" hidden>來過 <span id="abyssCount">0</span> 次。<a href="#hero">回去 ↑</a></p>
       </div>
     </section>
   </main>
 
   <footer>
     <span>NOTHING ≈ UNNAMED</span>
-    <span>這一頁由 <span id="pcount">0</span> 個沒有名字的點組成</span>
+    <span><span id="pcount">0</span> 個沒有名字的點</span>
   </footer>
 
   <div class="blackout" id="blackout" aria-hidden="true"><p>什麼都沒有。</p></div>

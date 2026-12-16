@@ -360,7 +360,7 @@ function scramble(el, to, { duration = 900, glyphs = GLYPHS } = {}) {
   label.setAttribute("aria-label", words.join(" / "));
 
   if (window.matchMedia("(pointer: coarse)").matches) {
-    document.querySelector(".hero .hint").textContent = "用手指劃過粒子・點一下切換";
+    document.querySelector(".hero .hint").textContent = "劃過去，點一下";
   }
 
   build();
@@ -541,7 +541,7 @@ document.querySelectorAll(".band .track").forEach((track, i) => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.textContent = name;
-        btn.title = "點一下，讓它回到沒有名字";
+        btn.title = "還回去";
         btn.addEventListener("click", () => {
           named = named.filter((n) => n !== name);
           save();
@@ -552,8 +552,8 @@ document.querySelectorAll(".band .track").forEach((track, i) => {
       })
     );
     countEl.textContent = named.length
-      ? `你已經替 ${named.length} 個虛無取了名字。點名字可以把它還回去。`
-      : "還沒有任何東西被命名。";
+      ? `取了 ${named.length} 個名字。點一下可以還回去。`
+      : "還沒有名字。";
   }
 
   function save() {
@@ -812,7 +812,7 @@ document.querySelectorAll(".band .track").forEach((track, i) => {
 
   const advice = document.getElementById("fcAdvice");
   advice.innerHTML = `<b>宜</b>　${good1}、${good2}<br><b>忌</b>　${bad}`;
-  document.getElementById("fcDate").textContent = `${y} 年 ${m} 月 ${d} 日的預報。每天只有一種，明天會換。`;
+  document.getElementById("fcDate").textContent = `${y} 年 ${m} 月 ${d} 日。明天會換。`;
 
   const indexEl = document.getElementById("fcIndex");
   indexEl.textContent = index;
@@ -1031,7 +1031,7 @@ document.querySelectorAll(".band .track").forEach((track, i) => {
           b.textContent = `「${w}」`;
           return i ? ["、", b] : [b];
         }),
-        list.length > 1 ? " 都被吞掉了，什麼都沒有剩下。" : " 被吞掉了，什麼都沒有剩下。"
+        list.length > 1 ? " 都沒了。" : " 沒了。"
       );
     }, 350);
   }
@@ -1050,7 +1050,7 @@ document.querySelectorAll(".band .track").forEach((track, i) => {
     }
     input.value = "";
     words.forEach((w, i) => setTimeout(() => spawn(undefined, undefined, w), i * 280));
-    msgEl.textContent = words.length > 1 ? `丟出 ${words.length} 個東西……` : `「${words[0]}」正在掉進去……`;
+    msgEl.textContent = words.length > 1 ? `丟了 ${words.length} 個。` : `「${words[0]}」掉下去了。`;
   });
 
   function local(e) {
@@ -1106,8 +1106,8 @@ document.querySelectorAll(".band .track").forEach((track, i) => {
 
   const describe = () => {
     note.textContent = sent
-      ? `你已經寄出 ${sent} 封信。虛無從來不回信，但它都收到了。`
-      : "信的內容不會被存起來，這一頁只會記得你寄過幾封。";
+      ? `寄了 ${sent} 封。沒有回信。`
+      : "寫的東西不會被留下。";
   };
 
   form.addEventListener("submit", (e) => {
@@ -1198,7 +1198,7 @@ document.querySelectorAll(".band .track").forEach((track, i) => {
   setInterval(() => { nowEl.textContent = (dist / PX_PER_M).toFixed(2); }, 500);
 
   if (!fine) {
-    lastEl.textContent = "這個要用滑鼠才玩得到。";
+    lastEl.textContent = "要用滑鼠。";
     return;
   }
 
@@ -1214,11 +1214,11 @@ document.querySelectorAll(".band .track").forEach((track, i) => {
     return el;
   };
   lastEl.replaceChildren(
-    `上一次（${when}）你在這裡待了 `,
+    `上一次（${when}）：待了 `,
     strong(secs >= 60 ? `${Math.floor(secs / 60)} 分 ${secs % 60} 秒` : `${secs} 秒`),
-    "，滑鼠走了 ",
+    "，走了 ",
     strong(meters.toFixed(2)),
-    ` 公尺，大約是 ${Math.max(1, Math.round(meters / CAT_M))} 隻貓頭尾相接的長度。`
+    ` 公尺，大約 ${Math.max(1, Math.round(meters / CAT_M))} 隻貓那麼長。`
   );
   replayBtn.hidden = false;
 
@@ -1378,5 +1378,5 @@ document.querySelectorAll(".band .track").forEach((track, i) => {
     return undefined;
   };
   console.log("%cNOTHING ≈ UNNAMED", "font: 900 28px system-ui, sans-serif; color: #ff4d2e;");
-  console.log("你打開了主控台。這裡也什麼都沒有。\n試試看輸入 nothing()");
+  console.log("這裡也什麼都沒有。\n輸入 nothing()");
 })();
