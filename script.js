@@ -558,6 +558,7 @@ document.querySelectorAll(".band .track").forEach((track, i) => {
 
   function save() {
     store("named", JSON.stringify(named));
+    document.dispatchEvent(new CustomEvent("named-change"));
   }
 
   function give(name) {
@@ -1379,4 +1380,388 @@ document.querySelectorAll(".band .track").forEach((track, i) => {
   };
   console.log("%cNOTHING ≈ UNNAMED", "font: 900 28px system-ui, sans-serif; color: #ff4d2e;");
   console.log("這裡也什麼都沒有。\n輸入 nothing()");
+})();
+
+/* ---------- 10 gacha of nothing ---------- */
+
+(() => {
+  const card = document.getElementById("gcard");
+  const rarEl = document.getElementById("gRar");
+  const nameEl = document.getElementById("gName");
+  const descEl = document.getElementById("gDesc");
+  const statEl = document.getElementById("gStat");
+  const book = document.getElementById("gBook");
+  const button = document.getElementById("gDraw");
+
+  const RARITY = { N: "普通", R: "稀有", SR: "很稀有", SSR: "傳說" };
+  const POOL = [
+    { id: "blank", r: "N", w: 18, name: "空白", desc: "就是空白。" },
+    { id: "none", r: "N", w: 18, name: "什麼都沒有", desc: "真的沒有。" },
+    { id: "air", r: "N", w: 17, name: "一點空氣", desc: "吸一口就沒了。" },
+    { id: "quiet", r: "N", w: 17, name: "安靜", desc: "聽不到。" },
+    { id: "white", r: "R", w: 8, name: "很白的空白", desc: "比空白更白。" },
+    { id: "silence", r: "R", w: 7, name: "剛好的沉默", desc: "不長不短。" },
+    { id: "yesterday", r: "R", w: 7, name: "昨天", desc: "已經過去了。" },
+    { id: "forgot", r: "SR", w: 3.5, name: "忘掉的名字", desc: "想不起來。" },
+    { id: "3pm", r: "SR", w: 3.5, name: "下午三點", desc: "最空的時候。" },
+    { id: "shiny", r: "SSR", w: 1, name: "發光的什麼都沒有", desc: "很亮，但什麼都沒有。" },
+  ];
+  const total = POOL.reduce((s, p) => s + p.w, 0);
+
+  let got = {};
+  try {
+    got = JSON.parse(load("gacha") || "{}") || {};
+  } catch { got = {}; }
+  let pulls = Object.values(got).reduce((s, n) => s + (Number(n) || 0), 0);
+
+  function roll() {
+    let x = Math.random() * total;
+    for (const p of POOL) {
+      x -= p.w;
+      if (x < 0) return p;
+    }
+    return POOL[0];
+  }
+
+  function renderBook() {
+    const seen = POOL.filter((p) => got[p.id]).length;
+    statEl.textContent = pulls ? `抽了 ${pulls} 次。收集 ${seen} / ${POOL.length}。` : "抽了也只會是空的。";
+    book.replaceChildren(
+      ...POOL.map((p) => {
+        const li = document.createElement("li");
+        if (got[p.id]) {
+          li.dataset.r = p.r;
+          li.textContent = `${p.name} ×${got[p.id]}`;
+        } else {
+          li.className = "unseen";
+          li.textContent = "？？？";
+        }
+        return li;
+      })
+    );
+  }
+
+  function show(p) {
+    card.dataset.r = p.r;
+    rarEl.textContent = `${p.r}・${RARITY[p.r]}`;
+    nameEl.textContent = p.name;
+    descEl.textContent = p.desc;
+    card.classList.add("show");
+  }
+
+  button.addEventListener("click", () => {
+    const p = roll();
+    got[p.id] = (got[p.id] || 0) + 1;
+    pulls += 1;
+    store("gacha", JSON.stringify(got));
+    renderBook();
+    if (card.classList.contains("show") && !reduceMotion) {
+      card.classList.remove("show");
+      button.disabled = true;
+      setTimeout(() => {
+        show(p);
+        button.disabled = false;
+      }, 380);
+    } else {
+      show(p);
+    }
+  });
+
+  renderBook();
+})();
+
+/* ---------- 11 a drawing pad that forgets ---------- */
+
+(() => {
+  const pad = document.getElementById("pad");
+  const canvas = document.getElementById("padCanvas");
+  const ctx = canvas.getContext("2d");
+  const note = document.getElementById("padNote");
+  const LIFE = 3200;
+  const strokes = [];
+  let current = null;
+  let count = 0;
+  let running = false;
+  let W = 0;
+  let H = 0;
+
+  function resize() {
+    const r = pad.getBoundingClientRect();
+    W = r.width;
+    H = r.height;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  const at = (e) => {
+    const r = pad.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top, performance.now()];
+  };
+
+  pad.addEventListener("pointerdown", (e) => {
+    pad.setPointerCapture(e.pointerId);
+    current = [at(e)];
+    strokes.push(current);
+    count += 1;
+    note.textContent = `畫了 ${count} 筆。`;
+    start();
+  });
+  pad.addEventListener("pointermove", (e) => {
+    if (current) current.push(at(e));
+  });
+  const end = () => {
+    if (!current) return;
+    current = null;
+    setTimeout(() => {
+      if (!strokes.length) note.textContent = `畫了 ${count} 筆。都不見了。`;
+    }, LIFE + 100);
+  };
+  pad.addEventListener("pointerup", end);
+  pad.addEventListener("pointercancel", end);
+
+  function frame() {
+    const now = performance.now();
+    ctx.clearRect(0, 0, W, H);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    for (let s = strokes.length - 1; s >= 0; s--) {
+      const pts = strokes[s];
+      if (pts !== current && now - pts[pts.length - 1][2] > LIFE) {
+        strokes.splice(s, 1);
+        continue;
+      }
+      if (pts.length === 1) pts.push([pts[0][0] + 0.1, pts[0][1], pts[0][2]]);
+      for (let i = 1; i < pts.length; i++) {
+        const a = 1 - (now - pts[i][2]) / LIFE;
+        if (a <= 0) continue;
+        ctx.strokeStyle = `rgba(236,235,231,${a.toFixed(3)})`;
+        ctx.lineWidth = 2 + a * 3;
+        ctx.beginPath();
+        ctx.moveTo(pts[i - 1][0], pts[i - 1][1]);
+        ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.stroke();
+      }
+    }
+    if (strokes.length) requestAnimationFrame(frame);
+    else running = false;
+  }
+
+  function start() {
+    if (running) return;
+    running = true;
+    requestAnimationFrame(frame);
+  }
+
+  new ResizeObserver(resize).observe(pad);
+})();
+
+/* ---------- 12 your stars ---------- */
+
+(() => {
+  const sky = document.getElementById("sky");
+  const canvas = document.getElementById("skyCanvas");
+  const ctx = canvas.getContext("2d");
+  const note = document.getElementById("skyNote");
+  let W = 0;
+  let H = 0;
+  let running = false;
+  let names = [];
+  let loaded = false;
+  const born = new Map();
+  const dust = Array.from({ length: 140 }, () => ({ x: Math.random(), y: Math.random(), r: rand(0.3, 1.1), p: rand(0, 6.28) }));
+  const pointer = { x: -1e4, y: -1e4 };
+
+  // Same name, same place in the sky.
+  function hash(str, seed) {
+    let h = 2166136261 ^ seed;
+    for (const ch of str) {
+      h ^= ch.codePointAt(0);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0) / 4294967295;
+  }
+
+  function readNames() {
+    let list = [];
+    try {
+      list = JSON.parse(load("named") || "[]").filter((s) => typeof s === "string");
+    } catch { list = []; }
+    const now = performance.now();
+    if (loaded) for (const n of list) if (!names.includes(n)) born.set(n, now);
+    loaded = true;
+    names = list.slice().reverse();
+    note.textContent = names.length
+      ? `${names.length} 顆星星。都是你取的名字。`
+      : "還沒有星星。去 03 取一個名字。";
+    if (!running && W) frame(performance.now());
+  }
+
+  function resize() {
+    const r = sky.getBoundingClientRect();
+    W = r.width;
+    H = r.height;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (!running) frame(performance.now());
+  }
+
+  const place = (name) => [W * (0.08 + hash(name, 1) * 0.84), H * (0.1 + hash(name, 2) * 0.75)];
+
+  function frame(now) {
+    const t = now / 1000;
+    ctx.clearRect(0, 0, W, H);
+
+    for (const d of dust) {
+      ctx.globalAlpha = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(t * 1.3 + d.p));
+      ctx.fillStyle = "#ecebe7";
+      ctx.beginPath();
+      ctx.arc(d.x * W, d.y * H, d.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    const pts = names.map(place);
+    ctx.strokeStyle = "rgba(123,140,255,0.28)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.stroke();
+
+    let hover = null;
+    names.forEach((name, i) => {
+      const [x, y] = pts[i];
+      const size = 1.8 + Math.min([...name].length, 8) * 0.35;
+      const tw = 0.75 + 0.25 * Math.sin(t * 2 + hash(name, 3) * 6.28);
+      const glow = ctx.createRadialGradient(x, y, 0, x, y, size * 6);
+      glow.addColorStop(0, `rgba(255,243,196,${0.55 * tw})`);
+      glow.addColorStop(1, "rgba(255,243,196,0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(x, y, size * 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff8e1";
+      ctx.beginPath();
+      ctx.arc(x, y, size * tw, 0, Math.PI * 2);
+      ctx.fill();
+
+      const b = born.get(name);
+      if (b !== undefined) {
+        const k = (now - b) / 1500;
+        if (k < 1) {
+          ctx.strokeStyle = `rgba(255,209,102,${(1 - k).toFixed(3)})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(x, y, 6 + k * 60, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          born.delete(name);
+        }
+      }
+      if (Math.hypot(pointer.x - x, pointer.y - y) < 26) hover = [name, x, y];
+    });
+
+    if (hover) {
+      const [name, x, y] = hover;
+      ctx.font = `600 15px ${FONT_STACK}`;
+      ctx.textBaseline = "middle";
+      const w = ctx.measureText(name).width;
+      const left = x + 14 + w > W - 8;
+      ctx.textAlign = left ? "right" : "left";
+      ctx.fillStyle = "#ecebe7";
+      ctx.fillText(name, left ? x - 14 : x + 14, y);
+    }
+
+    if (running) requestAnimationFrame(frame);
+  }
+
+  const aim = (e) => {
+    const r = sky.getBoundingClientRect();
+    pointer.x = e.clientX - r.left;
+    pointer.y = e.clientY - r.top;
+  };
+  sky.addEventListener("pointermove", aim);
+  sky.addEventListener("pointerdown", aim);
+  sky.addEventListener("pointerleave", () => { pointer.x = pointer.y = -1e4; });
+
+  document.addEventListener("named-change", readNames);
+  readNames();
+  new ResizeObserver(resize).observe(sky);
+  new IntersectionObserver(([entry]) => {
+    if (entry.isIntersecting && !running && !reduceMotion) {
+      running = true;
+      requestAnimationFrame(frame);
+    } else if (!entry.isIntersecting) {
+      running = false;
+    }
+  }).observe(sky);
+})();
+
+/* ---------- 13 echo ---------- */
+
+(() => {
+  const form = document.getElementById("echoForm");
+  const input = document.getElementById("echoInput");
+  const out = document.getElementById("echoOut");
+  const timers = [];
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!text) {
+      input.focus();
+      return;
+    }
+    input.value = "";
+    timers.splice(0).forEach(clearTimeout);
+    out.replaceChildren();
+
+    // Each echo loses a few more characters, until nothing is left.
+    const chars = [...text];
+    const order = shuffle(chars.map((c, i) => i).filter((i) => chars[i].trim()));
+    const per = Math.max(1, Math.ceil(order.length / 4));
+    const lines = [chars.join("")];
+    const cur = [...chars];
+    while (order.length) {
+      for (const i of order.splice(0, per)) cur[i] = /[　-鿿＀-￯]/.test(cur[i]) ? "　" : " ";
+      lines.push(cur.join(""));
+    }
+    lines[lines.length - 1] = "……";
+
+    lines.forEach((line, i) => {
+      timers.push(
+        setTimeout(() => {
+          const p = document.createElement("p");
+          p.className = "echo-line";
+          p.textContent = line;
+          p.style.fontSize = `clamp(1.1rem, ${(4.2 - i * 0.45).toFixed(2)}vw, ${(2.6 - i * 0.3).toFixed(2)}rem)`;
+          p.style.opacity = String(Math.max(1 - i * 0.18, 0.2));
+          p.style.paddingLeft = `${i * 0.8}em`;
+          out.append(p);
+        }, reduceMotion ? 0 : i * 650)
+      );
+    });
+  });
+})();
+
+/* ---------- konami: the world turns inside out ---------- */
+
+(() => {
+  const CODE = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"];
+  let pos = 0;
+  let timer = 0;
+  window.addEventListener("keydown", (e) => {
+    if (e.target instanceof Element && e.target.closest("input, textarea")) return;
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    pos = key === CODE[pos] ? pos + 1 : key === CODE[0] ? 1 : 0;
+    if (pos === CODE.length) {
+      pos = 0;
+      clearTimeout(timer);
+      document.documentElement.classList.add("inverted");
+      timer = setTimeout(() => document.documentElement.classList.remove("inverted"), 5000);
+    }
+  });
 })();
