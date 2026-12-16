@@ -518,6 +518,270 @@ body {
   }
 }
 
+/* ---------- 06 forecast ---------- */
+
+.fc {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: clamp(1.5rem, 5vw, 4rem);
+  align-items: start;
+}
+
+@media (max-width: 700px) {
+  .fc { grid-template-columns: minmax(0, 1fr); }
+}
+
+.fc-index {
+  font-size: clamp(4.5rem, 14vw, 9rem);
+  font-weight: 900;
+  line-height: 0.9;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.fc-index small {
+  font-size: 0.35em;
+  color: var(--muted);
+}
+
+.fc-label { margin: 0.5rem 0 0; color: var(--muted); }
+
+.fc-advice {
+  margin: 1.25rem 0 0;
+  line-height: 1.8;
+}
+
+.fc-advice b { color: var(--accent); font-weight: 600; }
+
+.fc-list {
+  display: grid;
+  gap: 1.1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fc-list li {
+  display: grid;
+  grid-template-columns: 3.5em minmax(0, 1fr);
+  gap: 0.35rem 1rem;
+}
+
+.fc-time { color: var(--muted); }
+
+.fc-bar {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.fc-track {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.fc-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-2);
+}
+
+/* ---------- 07 black hole ---------- */
+
+.bh {
+  position: relative;
+  height: clamp(320px, 50vw, 480px);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: radial-gradient(ellipse at center, #141418, var(--bg) 70%);
+  cursor: crosshair;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.bh canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.bh-count {
+  position: absolute;
+  top: 1rem;
+  left: 1.25rem;
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+/* ---------- 08 letter ---------- */
+
+.letter {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+}
+
+.letter-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.letter textarea,
+.letter-fly {
+  width: 100%;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  font: inherit;
+  font-size: 1.05rem;
+  line-height: 1.7;
+}
+
+.letter textarea {
+  display: block;
+  min-height: 9rem;
+  resize: vertical;
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.letter textarea:focus {
+  outline: none;
+  border-color: var(--accent-2);
+}
+
+.letter-fly {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  border-color: transparent;
+  color: var(--fg);
+  white-space: pre-wrap;
+  word-break: break-all;
+  pointer-events: none;
+}
+
+.letter-fly span {
+  display: inline-block;
+  white-space: pre;
+  transition: transform 2.2s cubic-bezier(0.3, 0.6, 0.2, 1), opacity 2.2s ease-in, filter 2.2s;
+}
+
+/* ---------- 09 ghost ---------- */
+
+.ghost-stat {
+  margin: 0;
+  font-size: clamp(1.2rem, 3vw, 1.8rem);
+  line-height: 1.5;
+}
+
+.ghost-stat strong,
+.ghost-now strong {
+  color: var(--accent-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.ghost-now { margin: 0.75rem 0 1.5rem; color: var(--muted); }
+
+.ghost-dot {
+  position: absolute;
+  z-index: 45;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent-2);
+  box-shadow: 0 0 16px 4px rgba(123, 140, 255, 0.55);
+  opacity: 0.85;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  transition: opacity 0.8s;
+}
+
+.ghost-dot::after {
+  content: "上一次的你";
+  position: absolute;
+  top: -4px;
+  left: 20px;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  color: var(--accent-2);
+  white-space: nowrap;
+}
+
+/* ---------- abyss ---------- */
+
+.abyss {
+  position: relative;
+  height: 320vh;
+  background: linear-gradient(var(--bg), #000 35%, #000);
+}
+
+.abyss-inner {
+  position: sticky;
+  top: 0;
+  display: grid;
+  place-content: center;
+  height: 100vh;
+  height: 100svh;
+  padding: 0 var(--pad);
+  text-align: center;
+}
+
+.abyss-inner .label { margin-bottom: 2.5rem; }
+
+.abyss-msg {
+  min-height: 3em;
+  margin: 0;
+  font-size: clamp(1.4rem, 4vw, 2.6rem);
+  font-weight: 700;
+  line-height: 1.3;
+  transition: opacity 0.4s, color 0.6s;
+}
+
+.abyss-depth {
+  margin: 1.5rem 0 0;
+  font-family: var(--mono);
+  font-size: 0.9rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.abyss-end { margin: 1.5rem 0 0; color: var(--muted); }
+.abyss-end a { color: var(--fg); }
+
+/* ---------- typed easter egg ---------- */
+
+.blackout {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  background: #000;
+  font-family: var(--mono);
+  color: #3a3a37;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s;
+}
+
+.blackout.on { opacity: 1; }
+
 /* ---------- 67 easter egg ---------- */
 
 .six7 {

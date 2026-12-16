@@ -4,9 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>unnamed</title>
-  <meta name="claude:search" content="A dark, experimental single-page site that plays with the words NOTHING and UNNAMED. Particle text morphs between the two words on click and scatters around the cursor, letter tiles flip from one word to the other, and a spotlight reveals UNNAMED hidden under NOTHING. Visitors can type their own text, Chinese included, for the particles to spell. Also has scrolling marquee bands, a random name generator, an idle timer and a button that does nothing.">
+  <meta name="claude:search" content="A dark, experimental single-page site that plays with the words NOTHING and UNNAMED. Particle text morphs between the two words on click and scatters around the cursor, letter tiles flip from one word to the other, and a spotlight reveals UNNAMED hidden under NOTHING. Visitors can type their own text, Chinese included, for the particles to spell. Also has scrolling marquee bands, a random name generator, an idle timer, a button that does nothing, a daily nothing forecast, a black hole that swallows words, letters to the void that dissolve when sent, a replay of your last visit's mouse path, and a deep scroll into the abyss.">
   <meta name="description" content="NOTHING ≈ UNNAMED — 一個還沒有名字的地方。">
   <meta name="theme-color" content="#0b0b0a">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0b0a'/%3E%3Ccircle cx='32' cy='32' r='15' fill='none' stroke='%23ff4d2e' stroke-width='6'/%3E%3Cpath d='M16 48 48 16' stroke='%23ecebe7' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
   <script>document.documentElement.classList.add("js");</script>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -81,12 +82,65 @@
       <button id="count" class="nothing-btn" type="button" aria-describedby="countNote">0</button>
       <p class="note" id="countNote">你已經按了它 <span id="countText">0</span> 次。什麼都沒有發生。</p>
     </section>
+
+    <section class="block reveal" id="forecast">
+      <h2 class="label">06 — 今日虛無預報</h2>
+      <div class="fc">
+        <div>
+          <div class="fc-index"><span id="fcIndex">0</span><small>%</small></div>
+          <p class="fc-label">今日虛無指數</p>
+          <p class="fc-advice" id="fcAdvice"></p>
+        </div>
+        <ul class="fc-list" id="fcList"></ul>
+      </div>
+      <p class="note" id="fcDate"></p>
+    </section>
+
+    <section class="block reveal">
+      <h2 class="label">07 — 黑洞</h2>
+      <div class="bh" id="bh">
+        <canvas id="bhCanvas" aria-label="一個會吞掉文字的黑洞，點空白處丟東西進去，拖曳可以移動黑洞"></canvas>
+        <p class="bh-count">已吞掉 <span id="bhCount">0</span> 個東西</p>
+      </div>
+      <p class="note">點空白的地方可以丟東西進去，用滑鼠可以拖著黑洞走。靠得太近的字會被拉長。吃得越多它越大，不吃東西會慢慢縮小。</p>
+    </section>
+
+    <section class="block reveal">
+      <h2 class="label">08 — 寄給虛無的信</h2>
+      <form class="letter" id="letterForm">
+        <div class="letter-wrap">
+          <textarea id="letterText" rows="5" maxlength="400" placeholder="寫點什麼給虛無。寄出之後，這封信不會被存在任何地方。" aria-label="信的內容"></textarea>
+          <div class="letter-fly" id="letterFly" aria-hidden="true"></div>
+        </div>
+        <button type="submit" class="primary">寄出</button>
+      </form>
+      <p class="note" id="letterNote"></p>
+    </section>
+
+    <section class="block reveal">
+      <h2 class="label">09 — 上一次的你</h2>
+      <p class="ghost-stat" id="ghostLast">這是你第一次來，或者上一次你沒有動過滑鼠。</p>
+      <p class="ghost-now">這一次到目前為止，你的滑鼠走了 <strong id="ghostNow">0.00</strong> 公尺。</p>
+      <button type="button" class="ghost" id="ghostReplay" hidden>重播上一次的你</button>
+      <p class="note">這一頁會記住你滑鼠走過的路（只存在你自己的瀏覽器裡）。下次打開時，一個藍色的點會照著上一次的路線再走一遍。</p>
+    </section>
+
+    <section class="abyss" id="abyss" aria-label="虛無的深處">
+      <div class="abyss-inner">
+        <p class="label">∞ — 虛無的深處</p>
+        <p class="abyss-msg" id="abyssMsg">往下捲。</p>
+        <p class="abyss-depth">深度 <span id="abyssDepth">0</span> 公尺</p>
+        <p class="abyss-end" id="abyssEnd" hidden>你到過這裡 <span id="abyssCount">0</span> 次。<a href="#hero">回到上面 ↑</a></p>
+      </div>
+    </section>
   </main>
 
   <footer>
     <span>NOTHING ≈ UNNAMED</span>
     <span>這一頁由 <span id="pcount">0</span> 個沒有名字的點組成</span>
   </footer>
+
+  <div class="blackout" id="blackout" aria-hidden="true"><p>什麼都沒有。</p></div>
 
   <div class="six7" id="six7" role="status" hidden>
     <div class="six7-pair">

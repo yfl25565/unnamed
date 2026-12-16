@@ -736,3 +736,603 @@ document.querySelectorAll(".band .track").forEach((track, i) => {
 
   render();
 })();
+
+/* ---------- 06 daily nothing forecast ---------- */
+
+(() => {
+  // Seeded by today's local date, so everyone gets the same forecast all day.
+  function mulberry32(a) {
+    return () => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  const today = new Date();
+  const y = today.getFullYear();
+  const m = today.getMonth() + 1;
+  const d = today.getDate();
+  const r = mulberry32(y * 10000 + m * 100 + d);
+  const draw = (list, n) => {
+    const copy = [...list];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(r() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy.slice(0, n);
+  };
+
+  const WEATHER = [
+    "零星的沒有名字",
+    "局部多雲，雲也沒有名字",
+    "偶有一陣什麼",
+    "大片空白，能見度良好",
+    "濃霧，看不清自己",
+    "晴，萬里無物",
+    "微量的念頭，稍後轉為沉默",
+    "陣發性想不起來",
+    "短暫的意義，很快就散了",
+    "無風，連風都沒有",
+    "有一點點東西，不用擔心",
+    "安靜到可以聽見空白",
+  ];
+  const GOOD = ["發呆", "取名", "看天花板", "按那個按鈕", "什麼都不做", "寫信給虛無", "忘記一件事", "往下捲到底"];
+  const BAD = ["解釋", "急著命名", "秒回訊息", "找意義", "想太多", "太認真"];
+
+  const index = Math.floor(r() * 101);
+  const slots = ["上午", "中午", "下午", "深夜"];
+  const weather = draw(WEATHER, slots.length);
+  const chances = slots.map(() => Math.floor(r() * 100));
+  const [good1, good2] = draw(GOOD, 2);
+  const [bad] = draw(BAD, 1);
+
+  const list = document.getElementById("fcList");
+  list.replaceChildren(
+    ...slots.map((slot, i) => {
+      const li = document.createElement("li");
+      const time = document.createElement("span");
+      time.className = "fc-time";
+      time.textContent = slot;
+      const text = document.createElement("span");
+      text.textContent = weather[i];
+      const bar = document.createElement("span");
+      bar.className = "fc-bar";
+      const track = document.createElement("span");
+      track.className = "fc-track";
+      const fill = document.createElement("i");
+      fill.style.width = `${chances[i]}%`;
+      track.append(fill);
+      bar.append(track, `降名機率 ${chances[i]}%`);
+      li.append(time, text, bar);
+      return li;
+    })
+  );
+
+  const advice = document.getElementById("fcAdvice");
+  advice.innerHTML = `<b>宜</b>　${good1}、${good2}<br><b>忌</b>　${bad}`;
+  document.getElementById("fcDate").textContent = `${y} 年 ${m} 月 ${d} 日的預報。每天只有一種，明天會換。`;
+
+  const indexEl = document.getElementById("fcIndex");
+  indexEl.textContent = index;
+  document.getElementById("forecast").addEventListener(
+    "revealed",
+    () => {
+      if (reduceMotion) return;
+      const start = performance.now();
+      const tick = (now) => {
+        const t = Math.min((now - start) / 1200, 1);
+        indexEl.textContent = Math.round(index * (1 - (1 - t) ** 3));
+        if (t < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    },
+    { once: true }
+  );
+})();
+
+/* ---------- 07 black hole ---------- */
+
+(() => {
+  const box = document.getElementById("bh");
+  const canvas = document.getElementById("bhCanvas");
+  const ctx = canvas.getContext("2d");
+  const countEl = document.getElementById("bhCount");
+
+  const THINGS = [
+    "名字", "意義", "星期一", "煩惱", "作業", "未讀", "待辦", "截止日", "昨天", "密碼",
+    "NOTHING", "UNNAMED", "鬧鐘", "雜念", "尷尬", "廣告", "bug", "嗯", "？", "會議",
+  ];
+  const COLORS = ["#ecebe7", "#ecebe7", "#ecebe7", "#ff4d2e", "#7b8cff", "#ffd166"];
+  const GM = 1250;
+  const BASE_R = 26;
+
+  let W = 0;
+  let H = 0;
+  let running = false;
+  let last = 0;
+  let spawnAt = 0;
+  let spin = 0;
+  let swallowed = Number(load("swallowed")) || 0;
+  const hole = { x: 0, y: 0, r: BASE_R };
+  const bodies = [];
+  let drag = null;
+
+  countEl.textContent = swallowed;
+
+  function resize() {
+    const r = box.getBoundingClientRect();
+    W = r.width;
+    H = r.height;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (!hole.x) {
+      hole.x = W / 2;
+      hole.y = H / 2;
+    }
+    hole.x = Math.min(hole.x, W);
+    hole.y = Math.min(hole.y, H);
+    if (!running) frame(performance.now());
+  }
+
+  function spawn(x, y) {
+    if (x === undefined) {
+      const side = Math.floor(Math.random() * 4);
+      x = side === 0 ? -30 : side === 1 ? W + 30 : rand(0, W);
+      y = side === 2 ? -30 : side === 3 ? H + 30 : rand(0, H);
+    }
+    const dx = hole.x - x;
+    const dy = hole.y - y;
+    const d = Math.hypot(dx, dy) || 1;
+    const v = rand(0.5, 0.9) * Math.sqrt(GM / d);
+    const dir = Math.random() < 0.5 ? 1 : -1;
+    bodies.push({
+      x,
+      y,
+      vx: (-dy / d) * v * dir + (dx / d) * 0.8,
+      vy: (dx / d) * v * dir + (dy / d) * 0.8,
+      text: pick(THINGS),
+      size: rand(14, 24),
+      color: pick(COLORS),
+      dying: 0,
+    });
+    if (bodies.length > 45) bodies.shift();
+  }
+
+  function drawHole() {
+    const { x, y, r } = hole;
+    const glow = ctx.createRadialGradient(x, y, r * 0.9, x, y, r * 3.2);
+    glow.addColorStop(0, "rgba(255,209,102,0.85)");
+    glow.addColorStop(0.18, "rgba(255,77,46,0.45)");
+    glow.addColorStop(0.55, "rgba(123,140,255,0.1)");
+    glow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(x, y, r * 3.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Accretion disk, tilted and slowly wobbling.
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-0.35 + Math.sin(spin) * 0.06);
+    for (const [rx, ry, a, lw] of [[2.6, 0.5, 0.55, 3], [2.0, 0.38, 0.8, 2]]) {
+      ctx.strokeStyle = `rgba(255,${a > 0.6 ? 209 : 120},${a > 0.6 ? 102 : 60},${a})`;
+      ctx.lineWidth = lw;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * rx, r * ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    ctx.fillStyle = "#000";
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,243,196,0.7)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(x, y, r * 1.04, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  function frame(now) {
+    const dt = Math.min((now - last) / 16.7, 3) || 1;
+    last = now;
+    spin += 0.02 * dt;
+    ctx.clearRect(0, 0, W, H);
+
+    if (running && !reduceMotion && now > spawnAt) {
+      spawn();
+      spawnAt = now + rand(700, 1300);
+    }
+
+    // Hawking radiation: the hole slowly shrinks back when it isn't fed.
+    hole.r += (BASE_R - hole.r) * 0.0015 * dt;
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (let i = bodies.length - 1; i >= 0; i--) {
+      const b = bodies[i];
+      let dx = hole.x - b.x;
+      let dy = hole.y - b.y;
+      const d = Math.hypot(dx, dy) || 1;
+
+      if (b.dying) {
+        b.dying -= dt;
+        b.x += dx * 0.18 * dt;
+        b.y += dy * 0.18 * dt;
+        if (b.dying <= 0) {
+          bodies.splice(i, 1);
+          swallowed += 1;
+          countEl.textContent = swallowed;
+          store("swallowed", swallowed);
+          hole.r = Math.min(hole.r + 1.6, 72);
+          continue;
+        }
+      } else {
+        const a = (GM / (d * d)) * dt;
+        b.vx += (dx / d) * a;
+        b.vy += (dy / d) * a;
+        b.vx *= 1 - 0.006 * dt;
+        b.vy *= 1 - 0.006 * dt;
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        if (d < hole.r * 1.1) b.dying = 18;
+        if (b.x < -W || b.x > W * 2 || b.y < -H || b.y > H * 2) {
+          bodies.splice(i, 1);
+          continue;
+        }
+      }
+
+      // Spaghettification: stretch along the line to the hole as it gets close.
+      dx = hole.x - b.x;
+      dy = hole.y - b.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const stretch = Math.min((hole.r * 2.2) / dist, 3);
+      const angle = Math.atan2(dy, dx);
+      ctx.save();
+      ctx.globalAlpha = b.dying ? Math.max(b.dying / 18, 0) : 1;
+      ctx.translate(b.x, b.y);
+      ctx.rotate(angle);
+      ctx.scale(1 + stretch, 1 / (1 + stretch * 0.6));
+      ctx.rotate(-angle);
+      ctx.font = `700 ${b.size}px ${FONT_STACK}`;
+      ctx.fillStyle = b.color;
+      ctx.fillText(b.text, 0, 0);
+      ctx.restore();
+    }
+
+    drawHole();
+    if (running) requestAnimationFrame(frame);
+  }
+
+  function local(e) {
+    const r = box.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  }
+
+  box.addEventListener("pointerdown", (e) => {
+    const [x, y] = local(e);
+    if (Math.hypot(x - hole.x, y - hole.y) < Math.max(hole.r * 2, 40)) {
+      drag = { dx: hole.x - x, dy: hole.y - y };
+      box.setPointerCapture(e.pointerId);
+      box.style.cursor = "grabbing";
+    } else {
+      spawn(x, y);
+      if (!running) frame(performance.now());
+    }
+  });
+  box.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const [x, y] = local(e);
+    hole.x = Math.min(Math.max(x + drag.dx, 0), W);
+    hole.y = Math.min(Math.max(y + drag.dy, 0), H);
+  });
+  const endDrag = () => {
+    drag = null;
+    box.style.cursor = "";
+  };
+  box.addEventListener("pointerup", endDrag);
+  box.addEventListener("pointercancel", endDrag);
+
+  new ResizeObserver(resize).observe(box);
+  new IntersectionObserver(([entry]) => {
+    if (entry.isIntersecting && !running) {
+      running = true;
+      last = performance.now();
+      requestAnimationFrame(frame);
+    } else if (!entry.isIntersecting) {
+      running = false;
+    }
+  }).observe(box);
+})();
+
+/* ---------- 08 letters to the void ---------- */
+
+(() => {
+  const form = document.getElementById("letterForm");
+  const text = document.getElementById("letterText");
+  const fly = document.getElementById("letterFly");
+  const note = document.getElementById("letterNote");
+  let sent = Number(load("lettersSent")) || 0;
+  let clearTimer = 0;
+
+  const describe = () => {
+    note.textContent = sent
+      ? `你已經寄出 ${sent} 封信。虛無從來不回信，但它都收到了。`
+      : "信的內容不會被存起來，這一頁只會記得你寄過幾封。";
+  };
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const content = text.value;
+    if (!content.trim()) {
+      text.focus();
+      return;
+    }
+    sent += 1;
+    store("lettersSent", sent);
+    text.value = "";
+    note.textContent = "寄出了。";
+    setTimeout(describe, 2200);
+    if (reduceMotion) return;
+
+    clearTimeout(clearTimer);
+    fly.replaceChildren(
+      ...[...content].map((ch) => {
+        if (ch === "\n") return document.createElement("br");
+        const s = document.createElement("span");
+        s.textContent = ch;
+        return s;
+      })
+    );
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        fly.querySelectorAll("span").forEach((s, i) => {
+          s.style.transitionDelay = `${Math.min(i * 12, 700) + rand(0, 200)}ms`;
+          s.style.transform =
+            `translate(${rand(-70, 70)}px, ${rand(-240, -90)}px) rotate(${rand(-120, 120)}deg) scale(${rand(0.3, 0.8)})`;
+          s.style.opacity = "0";
+          s.style.filter = "blur(2px)";
+        });
+      })
+    );
+    clearTimer = setTimeout(() => fly.replaceChildren(), 3400);
+  });
+
+  describe();
+})();
+
+/* ---------- 09 the last you ---------- */
+
+(() => {
+  const lastEl = document.getElementById("ghostLast");
+  const nowEl = document.getElementById("ghostNow");
+  const replayBtn = document.getElementById("ghostReplay");
+  const PX_PER_M = 3779.5; // 96 CSS px per inch
+  const CAT_M = 0.46;
+  const fine = window.matchMedia("(pointer: fine)").matches;
+
+  let previous = null;
+  let meta = null;
+  try {
+    previous = JSON.parse(load("ghostPath") || "null");
+    meta = JSON.parse(load("ghostMeta") || "null");
+  } catch { /* ignore bad saved data */ }
+
+  const path = [];
+  const t0 = performance.now();
+  let dist = 0;
+  let lastPoint = null;
+  let lastSample = 0;
+
+  window.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse") return;
+    const x = e.pageX;
+    const y = e.pageY;
+    if (lastPoint) dist += Math.hypot(x - lastPoint[0], y - lastPoint[1]);
+    lastPoint = [x, y];
+    const now = performance.now();
+    if (now - lastSample >= 80) {
+      path.push([Math.round(now - t0), +(x / document.documentElement.clientWidth).toFixed(4), Math.round(y)]);
+      if (path.length > 1200) path.shift();
+      lastSample = now;
+    }
+  }, { passive: true });
+
+  function save() {
+    if (path.length < 10) return;
+    store("ghostPath", JSON.stringify(path));
+    store("ghostMeta", JSON.stringify({ d: Math.round(dist), t: Math.round(performance.now() - t0), at: Date.now() }));
+  }
+  document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
+  window.addEventListener("pagehide", save);
+
+  setInterval(() => { nowEl.textContent = (dist / PX_PER_M).toFixed(2); }, 500);
+
+  if (!fine) {
+    lastEl.textContent = "這個要用滑鼠才玩得到。";
+    return;
+  }
+
+  const valid = Array.isArray(previous) && previous.length >= 10 && meta && typeof meta.d === "number";
+  if (!valid) return;
+
+  const meters = meta.d / PX_PER_M;
+  const secs = Math.round((meta.t || 0) / 1000);
+  const when = new Date(meta.at || Date.now()).toLocaleDateString("zh-Hant", { month: "long", day: "numeric" });
+  const strong = (s) => {
+    const el = document.createElement("strong");
+    el.textContent = s;
+    return el;
+  };
+  lastEl.replaceChildren(
+    `上一次（${when}）你在這裡待了 `,
+    strong(secs >= 60 ? `${Math.floor(secs / 60)} 分 ${secs % 60} 秒` : `${secs} 秒`),
+    "，滑鼠走了 ",
+    strong(meters.toFixed(2)),
+    ` 公尺，大約是 ${Math.max(1, Math.round(meters / CAT_M))} 隻貓頭尾相接的長度。`
+  );
+  replayBtn.hidden = false;
+
+  let playing = false;
+  function replay() {
+    if (playing) return;
+    playing = true;
+    const pts = [];
+    let t = 0;
+    previous.forEach((p, i) => {
+      if (i) t += Math.min(Math.max(p[0] - previous[i - 1][0], 0), 1200);
+      pts.push([t, p[1], p[2]]);
+    });
+    const dot = document.createElement("div");
+    dot.className = "ghost-dot";
+    document.body.append(dot);
+    const w = document.documentElement.clientWidth;
+    const start = performance.now();
+    let i = 0;
+    const step = (now) => {
+      const el = now - start;
+      while (i < pts.length - 1 && pts[i + 1][0] <= el) i++;
+      if (i >= pts.length - 1) {
+        dot.style.opacity = "0";
+        setTimeout(() => {
+          dot.remove();
+          playing = false;
+        }, 900);
+        return;
+      }
+      const [ta, xa, ya] = pts[i];
+      const [tb, xb, yb] = pts[i + 1];
+      const k = (el - ta) / (tb - ta || 1);
+      dot.style.left = `${(xa + (xb - xa) * k) * w}px`;
+      dot.style.top = `${ya + (yb - ya) * k}px`;
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  replayBtn.addEventListener("click", replay);
+  if (!reduceMotion) setTimeout(replay, 1500);
+})();
+
+/* ---------- the abyss ---------- */
+
+(() => {
+  const abyss = document.getElementById("abyss");
+  const msg = document.getElementById("abyssMsg");
+  const depthEl = document.getElementById("abyssDepth");
+  const endEl = document.getElementById("abyssEnd");
+  const countEl = document.getElementById("abyssCount");
+  const MAX_DEPTH = 11000;
+  const MESSAGES = [
+    [0, "往下捲。"],
+    [0.1, "這裡開始沒有東西了。"],
+    [0.22, "真的沒有。"],
+    [0.34, "你還在捲。"],
+    [0.46, "一半了。一半的什麼都沒有。"],
+    [0.58, "光線到不了這裡。"],
+    [0.7, "有東西在看你嗎？沒有。"],
+    [0.82, "快到了。到什麼？"],
+    [0.94, "到底了。這裡什麼都沒有。"],
+  ];
+
+  let count = Number(load("abyssCount")) || 0;
+  let counted = false;
+  let lastMsg = "";
+  let queued = false;
+
+  function update() {
+    queued = false;
+    const r = abyss.getBoundingClientRect();
+    const total = r.height - window.innerHeight;
+    const p = Math.min(Math.max(-r.top / total, 0), 1);
+    const bottom = p >= 0.94;
+    depthEl.textContent =
+      Math.round(p * MAX_DEPTH).toLocaleString("zh-Hant") + (bottom ? "（跟馬里亞納海溝差不多深）" : "");
+    let text = MESSAGES[0][1];
+    for (const [at, t] of MESSAGES) if (p >= at) text = t;
+    if (text !== lastMsg) {
+      msg.textContent = text;
+      lastMsg = text;
+    }
+    msg.style.opacity = String(1 - Math.sin(p * Math.PI) * 0.45);
+    if (bottom && !counted) {
+      counted = true;
+      count += 1;
+      store("abyssCount", count);
+    }
+    if (p < 0.5) counted = false;
+    countEl.textContent = count;
+    endEl.hidden = !bottom;
+  }
+
+  // Landing at the bottom on load (the browser restoring scroll) doesn't count as a visit.
+  const r0 = abyss.getBoundingClientRect();
+  if (-r0.top / (r0.height - window.innerHeight) >= 0.94) counted = true;
+
+  window.addEventListener("scroll", () => {
+    if (!queued) {
+      queued = true;
+      requestAnimationFrame(update);
+    }
+  }, { passive: true });
+  update();
+})();
+
+/* ---------- hidden things ---------- */
+
+(() => {
+  const blackoutEl = document.getElementById("blackout");
+  let blackoutTimer = 0;
+
+  function blackout() {
+    clearTimeout(blackoutTimer);
+    blackoutEl.classList.add("on");
+    blackoutTimer = setTimeout(() => blackoutEl.classList.remove("on"), 2600);
+  }
+
+  function unname() {
+    document.querySelectorAll(".label").forEach((el) => {
+      if (!el.dataset.orig) el.dataset.orig = el.textContent;
+      scramble(el, "（未命名）", { glyphs: "無名空白虛░▒▓NOTHINGUAMED" });
+      setTimeout(() => scramble(el, el.dataset.orig), 3000);
+    });
+  }
+
+  // Type "nothing" or "unnamed" anywhere outside a text box.
+  let typed = "";
+  window.addEventListener("keydown", (e) => {
+    if (e.target instanceof Element && e.target.closest("input, textarea")) return;
+    if (e.key.length !== 1) return;
+    typed = (typed + e.key.toLowerCase()).slice(-12);
+    if (typed.endsWith("nothing")) {
+      typed = "";
+      blackout();
+    } else if (typed.endsWith("unnamed")) {
+      typed = "";
+      unname();
+    }
+  });
+
+  // The tab goes empty while you're away.
+  let title = "";
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      title = document.title;
+      document.title = "（什麼都沒有）";
+    } else if (title) {
+      document.title = title;
+    }
+  });
+
+  window.nothing = () => {
+    blackout();
+    return undefined;
+  };
+  console.log("%cNOTHING ≈ UNNAMED", "font: 900 28px system-ui, sans-serif; color: #ff4d2e;");
+  console.log("你打開了主控台。這裡也什麼都沒有。\n試試看輸入 nothing()");
+})();
