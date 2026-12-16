@@ -878,28 +878,33 @@ document.querySelectorAll(".band .track").forEach((track, i) => {
     if (!running) frame(performance.now());
   }
 
-  function spawn(x, y) {
+  function spawn(x, y, text) {
+    const custom = text !== undefined;
     if (x === undefined) {
+      // Random words drift in from beyond the edges; your own words start just inside one, so you see them go.
+      const out = custom ? -24 : 30;
       const side = Math.floor(Math.random() * 4);
-      x = side === 0 ? -30 : side === 1 ? W + 30 : rand(0, W);
-      y = side === 2 ? -30 : side === 3 ? H + 30 : rand(0, H);
+      x = side === 0 ? -out : side === 1 ? W + out : rand(W * 0.1, W * 0.9);
+      y = side === 2 ? -out : side === 3 ? H + out : rand(H * 0.1, H * 0.9);
     }
     const dx = hole.x - x;
     const dy = hole.y - y;
     const d = Math.hypot(dx, dy) || 1;
-    const v = rand(0.5, 0.9) * Math.sqrt(GM / d);
+    const v = (custom ? rand(0.35, 0.6) : rand(0.5, 0.9)) * Math.sqrt(GM / d);
+    const pull = custom ? 1.3 : 0.8;
     const dir = Math.random() < 0.5 ? 1 : -1;
     bodies.push({
       x,
       y,
-      vx: (-dy / d) * v * dir + (dx / d) * 0.8,
-      vy: (dx / d) * v * dir + (dy / d) * 0.8,
-      text: pick(THINGS),
-      size: rand(14, 24),
-      color: pick(COLORS),
+      vx: (-dy / d) * v * dir + (dx / d) * pull,
+      vy: (dx / d) * v * dir + (dy / d) * pull,
+      text: custom ? text : pick(THINGS),
+      size: custom ? rand(22, 30) : rand(14, 24),
+      color: custom ? "#ffd166" : pick(COLORS),
+      custom,
       dying: 0,
     });
-    if (bodies.length > 45) bodies.shift();
+    if (bodies.length > 45) bodies.splice(bodies.findIndex((b) => !b.custom), 1);
   }
 
   function drawHole() {
@@ -970,6 +975,7 @@ document.querySelectorAll(".band .track").forEach((track, i) => {
           countEl.textContent = swallowed;
           store("swallowed", swallowed);
           hole.r = Math.min(hole.r + 1.6, 72);
+          if (b.custom) announce(b.text);
           continue;
         }
       } else {
@@ -1008,6 +1014,44 @@ document.querySelectorAll(".band .track").forEach((track, i) => {
     drawHole();
     if (running) requestAnimationFrame(frame);
   }
+
+  const msgEl = document.getElementById("bhMsg");
+  const eaten = [];
+  let msgTimer = 0;
+
+  function announce(word) {
+    eaten.push(word);
+    clearTimeout(msgTimer);
+    // Gather words swallowed close together into one line.
+    msgTimer = setTimeout(() => {
+      const list = eaten.splice(0);
+      msgEl.replaceChildren(
+        ...list.flatMap((w, i) => {
+          const b = document.createElement("b");
+          b.textContent = `「${w}」`;
+          return i ? ["、", b] : [b];
+        }),
+        list.length > 1 ? " 都被吞掉了，什麼都沒有剩下。" : " 被吞掉了，什麼都沒有剩下。"
+      );
+    }, 350);
+  }
+
+  document.getElementById("bhForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const input = document.getElementById("bhInput");
+    const words = input.value
+      .split(/[/／]/)
+      .map((w) => [...w.trim()].slice(0, 16).join(""))
+      .filter(Boolean)
+      .slice(0, 8);
+    if (!words.length) {
+      input.focus();
+      return;
+    }
+    input.value = "";
+    words.forEach((w, i) => setTimeout(() => spawn(undefined, undefined, w), i * 280));
+    msgEl.textContent = words.length > 1 ? `丟出 ${words.length} 個東西……` : `「${words[0]}」正在掉進去……`;
+  });
 
   function local(e) {
     const r = box.getBoundingClientRect();

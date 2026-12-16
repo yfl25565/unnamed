@@ -628,6 +628,14 @@ body {
   pointer-events: none;
 }
 
+.bh-msg {
+  min-height: 1.6em;
+  margin: 0.75rem 0 0;
+  color: var(--fg);
+}
+
+.bh-msg b { color: #ffd166; font-weight: 600; }
+
 /* ---------- 08 letter ---------- */
 
 .letter {
