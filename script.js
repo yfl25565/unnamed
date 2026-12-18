@@ -1032,7 +1032,7 @@ document.querySelectorAll(".band .track").forEach((track, i) => {
           b.textContent = `「${w}」`;
           return i ? ["、", b] : [b];
         }),
-        list.length > 1 ? " 都沒了。" : " 沒了。"
+        list.length > 1 ? "都沒了。" : "沒了。"
       );
     }, 350);
   }
@@ -1594,7 +1594,7 @@ document.querySelectorAll(".band .track").forEach((track, i) => {
     names = list.slice().reverse();
     note.textContent = names.length
       ? `${names.length} 顆星星。都是你取的名字。`
-      : "還沒有星星。去 03 取一個名字。";
+      : "還沒有星星。去 06 取一個名字。";
     if (!running && W) frame(performance.now());
   }
 
@@ -1764,4 +1764,73 @@ document.querySelectorAll(".band .track").forEach((track, i) => {
       timer = setTimeout(() => document.documentElement.classList.remove("inverted"), 5000);
     }
   });
+})();
+
+/* ---------- table of contents ---------- */
+
+(() => {
+  const btn = document.getElementById("tocBtn");
+  const nav = document.getElementById("toc");
+  const list = document.getElementById("tocList");
+  const hero = document.getElementById("hero");
+  const sections = [...document.querySelectorAll("main section[id]")].filter((s) => s.querySelector(".label"));
+
+  // Built from the section labels, so new or renamed sections show up on their own.
+  const links = sections.map((sec) => {
+    const label = sec.querySelector(".label").textContent.trim();
+    const [num, ...rest] = label.split(" — ");
+    const a = document.createElement("a");
+    a.href = `#${sec.id}`;
+    const n = document.createElement("span");
+    n.textContent = rest.length ? num : "";
+    a.append(n, rest.length ? rest.join(" — ") : label);
+    const li = document.createElement("li");
+    li.append(a);
+    list.append(li);
+    return a;
+  });
+
+  function setOpen(open) {
+    nav.hidden = !open;
+    btn.setAttribute("aria-expanded", String(open));
+    if (open) (list.querySelector("a.current") || links[0])?.focus({ preventScroll: true });
+  }
+
+  btn.addEventListener("click", () => setOpen(nav.hidden));
+  list.addEventListener("click", (e) => {
+    if (e.target.closest("a")) setOpen(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !nav.hidden) {
+      setOpen(false);
+      btn.focus();
+    }
+  });
+  document.addEventListener("pointerdown", (e) => {
+    if (!nav.hidden && !e.target.closest("#toc, #tocBtn")) setOpen(false);
+  });
+
+  // Show the button once the hero is (almost) out of view. A hero merely touching the top edge
+  // still counts as intersecting, so go by how much of it is visible.
+  new IntersectionObserver(
+    ([entry]) => {
+      const onHero = entry.intersectionRatio >= 0.15;
+      btn.classList.toggle("on", !onHero);
+      if (onHero) setOpen(false);
+    },
+    { threshold: [0, 0.15] }
+  ).observe(hero);
+
+  // The section crossing the middle of the screen is the current one.
+  const tocSpy = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        const i = sections.indexOf(e.target);
+        links.forEach((a, j) => a.classList.toggle("current", i === j));
+      }
+    },
+    { rootMargin: "-45% 0px -50% 0px" }
+  );
+  sections.forEach((s) => tocSpy.observe(s));
 })();
