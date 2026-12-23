@@ -727,6 +727,8 @@ document.querySelectorAll(".band .track").forEach((track, i) => {
     }, 3000);
   }
 
+  document.addEventListener("six7", sixSeven);
+
   button.addEventListener("click", () => {
     count += 1;
     store("count", count);
@@ -1594,7 +1596,7 @@ document.querySelectorAll(".band .track").forEach((track, i) => {
     names = list.slice().reverse();
     note.textContent = names.length
       ? `${names.length} 顆星星。都是你取的名字。`
-      : "還沒有星星。去 06 取一個名字。";
+      : "還沒有星星。先取一個名字。";
     if (!running && W) frame(performance.now());
   }
 
@@ -1764,6 +1766,692 @@ document.querySelectorAll(".band .track").forEach((track, i) => {
       timer = setTimeout(() => document.documentElement.classList.remove("inverted"), 5000);
     }
   });
+})();
+
+/* ---------- break a character ---------- */
+
+// Match a canvas to its box at the screen's pixel density. Returns [width, height, density].
+function fitCanvas(box, canvas, ctx) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = box.clientWidth;
+  const H = box.clientHeight;
+  canvas.width = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return [W, H, dpr];
+}
+
+(() => {
+  const box = document.getElementById("breakBox");
+  const canvas = document.getElementById("breakCanvas");
+  const ctx = canvas.getContext("2d");
+  const form = document.getElementById("breakForm");
+  const input = document.getElementById("breakInput");
+  const back = document.getElementById("breakBack");
+  const msg = document.getElementById("breakMsg");
+
+  const PIECES = 8;
+  const TINTS = ["#ff4d2e", "#ffd166", "#7b8cff"];
+  let W = 0;
+  let H = 0;
+  let dpr = 1;
+  let S = 0; // side of the square the character sits in
+  let ox = 0;
+  let oy = 0;
+  let char = "無";
+  let glyph = null;
+  let pieces = [];
+  let whole = true;
+  let helped = false;
+  let drag = null;
+  let dragged = false;
+  let flash = 0;
+  let running = false;
+  let last = 0;
+
+  function firstChar(text) {
+    const t = text.trim();
+    if (!t) return "";
+    if (window.Intl && Intl.Segmenter) return [...new Intl.Segmenter("zh-Hant").segment(t)][0].segment;
+    return [...t][0];
+  }
+
+  // Cut the drawn character into pieces: first along its natural gaps (separate strokes),
+  // then big connected parts are split further so every character breaks into several.
+  function cut() {
+    const px = Math.round(S * dpr);
+    glyph = document.createElement("canvas");
+    glyph.width = glyph.height = px;
+    const g = glyph.getContext("2d", { willReadFrequently: true });
+    let fs = px * 0.88;
+    g.font = `900 ${fs}px ${FONT_STACK}`;
+    fs *= Math.min(1, (px * 0.96) / (g.measureText(char).width || 1));
+    g.font = `900 ${fs}px ${FONT_STACK}`;
+    g.textAlign = "center";
+    g.textBaseline = "alphabetic";
+    g.fillStyle = "#ecebe7";
+    const m = g.measureText(char);
+    g.fillText(char, px / 2, px / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+    const src = g.getImageData(0, 0, px, px);
+    const ink = (i) => src.data[i * 4 + 3] > 16;
+
+    const owner = new Int32Array(px * px).fill(-1);
+    const queue = new Int32Array(px * px);
+    const near = (i) => {
+      const x = i % px;
+      return [x > 0 ? i - 1 : -1, x < px - 1 ? i + 1 : -1, i - px, i + px < px * px ? i + px : -1];
+    };
+    const flood = (seeds, ids, open) => {
+      let tail = 0;
+      seeds.forEach((s, k) => { owner[s] = ids[k]; queue[tail++] = s; });
+      for (let head = 0; head < tail; head++) {
+        for (const j of near(queue[head])) {
+          if (j >= 0 && open(j)) {
+            owner[j] = owner[queue[head]];
+            queue[tail++] = j;
+          }
+        }
+      }
+      return queue.slice(0, tail);
+    };
+
+    let parts = [];
+    let total = 0;
+    for (let i = 0; i < px * px; i++) {
+      if (!ink(i) || owner[i] !== -1) continue;
+      const part = flood([i], [parts.length], (j) => owner[j] === -1 && ink(j));
+      parts.push(part);
+      total += part.length;
+    }
+    // Specks are too small to grab.
+    parts = parts.filter((part) => part.length > total * 0.004);
+
+    let next = parts.length + 1;
+    const groups = [];
+    for (const part of parts) {
+      const k = Math.max(1, Math.round((PIECES * part.length) / total));
+      const seeds = [part[Math.floor(Math.random() * part.length)]];
+      while (seeds.length < k) {
+        let far = part[0];
+        let best = -1;
+        for (let n = 0; n < part.length; n += 7) {
+          const x = part[n] % px;
+          const y = Math.floor(part[n] / px);
+          const d = Math.min(...seeds.map((s) => (x - (s % px)) ** 2 + (y - Math.floor(s / px)) ** 2));
+          if (d > best) {
+            best = d;
+            far = part[n];
+          }
+        }
+        seeds.push(far);
+      }
+      const base = next;
+      next += k;
+      for (const i of part) owner[i] = -2;
+      flood(seeds, seeds.map((_, n) => base + n), (j) => owner[j] === -2);
+      const split = seeds.map(() => []);
+      for (const i of part) split[owner[i] - base].push(i);
+      groups.push(...split.filter((list) => list.length));
+    }
+
+    const colorful = /\p{Extended_Pictographic}/u.test(char);
+    pieces = groups.map((list, n) => {
+      let x0 = px, y0 = px, x1 = 0, y1 = 0;
+      for (const i of list) {
+        const x = i % px;
+        const y = Math.floor(i / px);
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x);
+        y0 = Math.min(y0, y);
+        y1 = Math.max(y1, y);
+      }
+      const w = x1 - x0 + 1;
+      const h = y1 - y0 + 1;
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      const cg = c.getContext("2d");
+      const out = cg.createImageData(w, h);
+      for (const i of list) {
+        const at = ((Math.floor(i / px) - y0) * w + (i % px) - x0) * 4;
+        for (let b = 0; b < 4; b++) out.data[at + b] = src.data[i * 4 + b];
+      }
+      cg.putImageData(out, 0, 0);
+      const tint = document.createElement("canvas");
+      tint.width = w;
+      tint.height = h;
+      const tg = tint.getContext("2d");
+      tg.drawImage(c, 0, 0);
+      if (!colorful) {
+        tg.globalCompositeOperation = "source-in";
+        tg.fillStyle = TINTS[n % TINTS.length];
+        tg.fillRect(0, 0, w, h);
+      }
+      const hx = ox + (x0 + w / 2) / dpr;
+      const hy = oy + (y0 + h / 2) / dpr;
+      return { img: c, tint, data: out.data, pw: w, w: w / dpr, h: h / dpr, hx, hy, x: hx, y: hy, a: 0, vx: 0, vy: 0, va: 0, state: "home" };
+    });
+  }
+
+  function reset() {
+    [W, H, dpr] = fitCanvas(box, canvas, ctx);
+    S = Math.min(H * 0.74, W * 0.8);
+    ox = Math.round((W / 2 - S / 2) * dpr) / dpr;
+    oy = Math.round((H * 0.44 - S / 2) * dpr) / dpr;
+    drag = null;
+    whole = true;
+    back.hidden = true;
+    cut();
+    draw(performance.now());
+  }
+
+  const left = () => pieces.filter((p) => p.state !== "home").length;
+
+  function say() {
+    msg.textContent = whole ? (helped ? "回去了。" : "拼好了。") : `還有 ${left()} 片。拖回去。`;
+  }
+
+  function shatter() {
+    if (!pieces.length) return;
+    whole = false;
+    helped = false;
+    drag = null;
+    for (const p of pieces) {
+      p.state = "loose";
+      p.vx = rand(-5, 5) + (p.hx - W / 2) * 0.03;
+      p.vy = rand(-9, -2);
+      p.va = rand(-0.12, 0.12);
+    }
+    back.hidden = false;
+    say();
+    if (reduceMotion) {
+      for (let i = 0; i < 400; i++) pieces.forEach((p) => move(p, 1));
+      draw(performance.now());
+    } else start();
+  }
+
+  function move(p, dt) {
+    if (p.state === "loose") {
+      p.vy += 0.55 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.a += p.va * dt;
+      const cos = Math.abs(Math.cos(p.a));
+      const sin = Math.abs(Math.sin(p.a));
+      const ey = (cos * p.h + sin * p.w) / 2;
+      const ex = (cos * p.w + sin * p.h) / 2;
+      if (p.x < ex + 6 || p.x > W - ex - 6) {
+        p.x = Math.min(Math.max(p.x, ex + 6), W - ex - 6);
+        p.vx *= -0.5;
+      }
+      if (p.y > H - ey - 10) {
+        p.y = H - ey - 10;
+        p.vx *= 0.8;
+        // Tip over onto the nearest flat side.
+        const flat = Math.round(p.a / (Math.PI / 2)) * (Math.PI / 2);
+        p.va = p.va * 0.6 + (flat - p.a) * 0.08;
+        p.vy = Math.abs(p.vy) > 2 ? -p.vy * 0.35 : 0;
+        if (!p.vy && Math.abs(p.vx) < 0.05 && Math.abs(p.va) < 0.002) p.state = "rest";
+      }
+    } else if (p.state === "homing") {
+      const e = 1 - 0.8 ** dt;
+      p.x += (p.hx - p.x) * e;
+      p.y += (p.hy - p.y) * e;
+      p.a -= p.a * e;
+      if (Math.hypot(p.hx - p.x, p.hy - p.y) < 0.5 && Math.abs(p.a) < 0.01) {
+        p.x = p.hx;
+        p.y = p.hy;
+        p.a = 0;
+        p.state = "home";
+        if (!left()) {
+          whole = true;
+          back.hidden = true;
+          flash = performance.now();
+        }
+        say();
+      }
+    } else if (p.state === "held") {
+      p.a -= p.a * (1 - 0.8 ** dt);
+    }
+  }
+
+  function draw(now) {
+    ctx.clearRect(0, 0, W, H);
+    if (!whole) {
+      ctx.globalAlpha = 0.09;
+      ctx.drawImage(glyph, ox, oy, glyph.width / dpr, glyph.height / dpr);
+      ctx.globalAlpha = 1;
+    }
+    const paint = (p, img) => {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.a);
+      ctx.drawImage(img, -p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    };
+    for (const p of pieces) if (p.state === "home") paint(p, p.img);
+    for (const p of pieces) if (p.state !== "home" && p.state !== "held") paint(p, p.tint);
+    if (drag) paint(drag.p, drag.p.tint);
+    const f = flash ? 1 - (now - flash) / 700 : 0;
+    if (f > 0) {
+      ctx.globalAlpha = f;
+      for (const p of pieces) paint(p, p.tint);
+      ctx.globalAlpha = 1;
+    } else flash = 0;
+  }
+
+  function frame(now) {
+    const dt = Math.min((now - last) / 16.7, 2.5) || 1;
+    last = now;
+    for (const p of pieces) move(p, dt);
+    draw(now);
+    if (drag || flash || pieces.some((p) => p.state !== "home" && p.state !== "rest")) requestAnimationFrame(frame);
+    else running = false;
+  }
+
+  function start() {
+    if (running) return;
+    running = true;
+    last = performance.now();
+    requestAnimationFrame(frame);
+  }
+
+  const local = (e) => {
+    const r = canvas.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  };
+
+  // The piece under the point, or the closest one a fingertip could have meant.
+  function hit(x, y) {
+    let found = null;
+    let best = 16;
+    for (const p of pieces) {
+      if (p.state === "home" || p.state === "homing") continue;
+      const dx = x - p.x;
+      const dy = y - p.y;
+      const lx = dx * Math.cos(-p.a) - dy * Math.sin(-p.a) + p.w / 2;
+      const ly = dx * Math.sin(-p.a) + dy * Math.cos(-p.a) + p.h / 2;
+      const out = Math.hypot(Math.max(-lx, lx - p.w, 0), Math.max(-ly, ly - p.h, 0));
+      const solid = !out && p.data[(Math.floor(ly * dpr) * p.pw + Math.floor(lx * dpr)) * 4 + 3] > 0;
+      const d = solid ? -1 : out + 1;
+      if (d < best) {
+        best = d;
+        found = p;
+      }
+    }
+    return found;
+  }
+
+  // Let the page scroll normally unless the finger lands on a piece.
+  canvas.addEventListener("touchstart", (e) => {
+    const [x, y] = local(e.touches[0]);
+    if (!whole && hit(x, y)) e.preventDefault();
+  }, { passive: false });
+
+  canvas.addEventListener("pointerdown", (e) => {
+    dragged = false;
+    if (whole || drag) return;
+    const [x, y] = local(e);
+    const p = hit(x, y);
+    if (!p) return;
+    canvas.setPointerCapture(e.pointerId);
+    p.a = Math.atan2(Math.sin(p.a), Math.cos(p.a));
+    p.state = "held";
+    p.vx = p.vy = p.va = 0;
+    drag = { p, id: e.pointerId, dx: p.x - x, dy: p.y - y };
+    dragged = true;
+    start();
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    const [x, y] = local(e);
+    if (!drag) {
+      if (e.pointerType === "mouse") canvas.style.cursor = whole ? "pointer" : hit(x, y) ? "grab" : "default";
+      return;
+    }
+    if (e.pointerId !== drag.id) return;
+    canvas.style.cursor = "grabbing";
+    const nx = x + drag.dx;
+    const ny = y + drag.dy;
+    drag.p.vx = Math.max(-14, Math.min(14, (nx - drag.p.x) * 0.5));
+    drag.p.vy = Math.max(-14, Math.min(14, (ny - drag.p.y) * 0.5));
+    drag.p.x = Math.min(Math.max(nx, 0), W);
+    drag.p.y = Math.min(Math.max(ny, 0), H);
+  });
+  const drop = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { p } = drag;
+    drag = null;
+    canvas.style.cursor = "";
+    p.state = Math.hypot(p.x - p.hx, p.y - p.hy) < Math.max(24, S * 0.1) ? "homing" : "loose";
+    start();
+  };
+  canvas.addEventListener("pointerup", drop);
+  canvas.addEventListener("pointercancel", drop);
+  canvas.addEventListener("click", () => {
+    if (whole && !dragged) shatter();
+  });
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    char = firstChar(input.value) || char;
+    input.value = "";
+    flash = 0;
+    reset();
+    if (pieces.length) shatter();
+    else msg.textContent = "這個字拆不開。";
+  });
+
+  back.addEventListener("click", () => {
+    helped = true;
+    drag = null;
+    pieces.filter((p) => p.state !== "home").forEach((p, i) => {
+      p.a = Math.atan2(Math.sin(p.a), Math.cos(p.a));
+      p.state = "rest";
+      setTimeout(() => {
+        if (p.state !== "rest") return;
+        p.state = "homing";
+        start();
+      }, reduceMotion ? 0 : i * 90);
+    });
+  });
+
+  let seenW = 0;
+  new ResizeObserver(() => {
+    if (box.clientWidth === seenW) return;
+    seenW = box.clientWidth;
+    reset();
+    msg.textContent = "點一下就會碎。";
+  }).observe(box);
+})();
+
+/* ---------- find the odd one ---------- */
+
+(() => {
+  const grid = document.getElementById("oddGrid");
+  const none = document.getElementById("oddNone");
+  const msg = document.getElementById("oddMsg");
+  const stat = document.getElementById("oddStat");
+
+  const PAIRS = [
+    "大太", "白百", "名各", "未末", "土士", "日曰", "己已", "人入", "空究", "王玉",
+    "天夭", "千干", "田由", "今令", "木本", "晴睛", "大犬", "無舞", "沒汲", "戊戌",
+  ];
+  let streak = 0;
+  let best = Number(load("oddBest")) || 0;
+  let answer = -1; // -1: every character is the same
+  let locked = false;
+  let bag = [];
+
+  const side = () => Math.min(3 + Math.ceil(streak / 2), 8);
+
+  function render() {
+    stat.textContent = `連對 ${streak} 題。最多 ${best} 題。`;
+  }
+
+  function deal() {
+    locked = false;
+    if (!bag.length) bag = shuffle([...PAIRS]);
+    let [a, b] = [...bag.pop()];
+    if (Math.random() < 0.5) [a, b] = [b, a];
+    const n = side();
+    // After a few rounds, sometimes there is nothing to find.
+    answer = streak >= 2 && Math.random() < 0.25 ? -1 : Math.floor(Math.random() * n * n);
+    grid.style.setProperty("--n", n);
+    grid.replaceChildren(
+      ...Array.from({ length: n * n }, (_, i) => {
+        const cell = document.createElement("button");
+        cell.type = "button";
+        cell.textContent = i === answer ? b : a;
+        cell.dataset.i = i;
+        return cell;
+      })
+    );
+    render();
+  }
+
+  function guess(i) {
+    if (locked) return;
+    locked = true;
+    const right = i === answer;
+    const cells = grid.children;
+    if (answer >= 0) cells[answer].classList.add("hit");
+    if (right) {
+      streak += 1;
+      best = Math.max(best, streak);
+      store("oddBest", best);
+      msg.textContent = answer < 0 ? "對，沒有。" : "對。";
+    } else {
+      streak = 0;
+      if (i >= 0) cells[i].classList.add("miss");
+      msg.textContent = answer < 0 ? "這次沒有。" : "在這裡。";
+    }
+    render();
+    setTimeout(deal, right ? 650 : 1500);
+  }
+
+  grid.addEventListener("click", (e) => {
+    const cell = e.target.closest("button");
+    if (cell) guess(Number(cell.dataset.i));
+  });
+  none.addEventListener("click", () => guess(-1));
+  deal();
+})();
+
+/* ---------- seven strings ---------- */
+
+(() => {
+  const box = document.getElementById("strBox");
+  const canvas = document.getElementById("strCanvas");
+  const ctx = canvas.getContext("2d");
+  const note = document.getElementById("strNote");
+  const toggle = document.getElementById("strSound");
+
+  // A pentatonic scale, so any order sounds fine.
+  const NOTES = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33];
+  const strings = [...WORDS[0]].map((a, i) => ({ a, b: WORDS[1][i], amp: 0, t: 0, flips: 0 }));
+  let W = 0;
+  let H = 0;
+  let audio = null;
+  let out = null;
+  let buffers = [];
+  let on = false;
+  let running = false;
+  let prev = null;
+
+  const xOf = (i) => (W * (i + 0.5)) / strings.length;
+
+  // Karplus-Strong: a burst of noise going round a short delay line sounds like a plucked string.
+  function makeBuffer(freq) {
+    const rate = audio.sampleRate;
+    const buf = audio.createBuffer(1, Math.floor(rate * 2.2), rate);
+    const data = buf.getChannelData(0);
+    const n = Math.round(rate / freq);
+    for (let i = 0; i < data.length; i++) {
+      data[i] = i < n ? rand(-1, 1) : 0.4985 * (data[i - n] + data[i - n + 1]);
+    }
+    const fade = Math.floor(rate * 0.2);
+    for (let i = 0; i < fade; i++) data[data.length - 1 - i] *= i / fade;
+    return buf;
+  }
+
+  function setSound(want) {
+    if (want && !audio) {
+      try {
+        audio = new (window.AudioContext || window.webkitAudioContext)();
+        out = audio.createGain();
+        out.gain.value = 0.22;
+        out.connect(audio.destination);
+        buffers = NOTES.map(makeBuffer);
+      } catch {
+        audio = null;
+        note.textContent = "這裡沒有聲音。";
+        toggle.hidden = true;
+        return;
+      }
+    }
+    if (audio && want) audio.resume();
+    on = want;
+    toggle.textContent = on ? "關聲音" : "開聲音";
+    toggle.setAttribute("aria-pressed", String(on));
+    note.textContent = on ? "劃過去。" : "沒有聲音，也可以彈。";
+  }
+
+  function pluck(i, force) {
+    const s = strings[i];
+    s.amp = Math.min(6 + force * 22, 26);
+    s.t = performance.now();
+    s.flips += 1;
+    if (on && audio) {
+      const src = audio.createBufferSource();
+      const gain = audio.createGain();
+      src.buffer = buffers[i];
+      gain.gain.value = 0.35 + Math.min(force, 1) * 0.65;
+      src.connect(gain).connect(out);
+      src.start();
+    }
+    start();
+  }
+
+  function draw(now) {
+    ctx.clearRect(0, 0, W, H);
+    const top = 26;
+    const bottom = H - 62;
+    const size = Math.min(W / 12, 34);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `900 ${size}px ${FONT_STACK}`;
+    let alive = false;
+    strings.forEach((s, i) => {
+      const x = xOf(i);
+      const age = (now - s.t) / 1000;
+      const amp = s.amp * Math.exp(-age * 2.4);
+      const live = amp > 0.15;
+      if (live) alive = true;
+      const sway = live && !reduceMotion ? amp * Math.cos(age * (52 + i * 7)) : 0;
+      const glow = Math.min(amp / 10, 1);
+      ctx.strokeStyle = live ? `rgba(255,${Math.round(77 + 132 * (1 - glow))},${Math.round(46 + 56 * (1 - glow))},${0.45 + glow * 0.55})` : "#4a4944";
+      ctx.lineWidth = 3.4 - i * 0.3;
+      ctx.beginPath();
+      ctx.moveTo(x, top);
+      ctx.quadraticCurveTo(x + sway * 2, (top + bottom) / 2, x, bottom);
+      ctx.stroke();
+      ctx.fillStyle = "#4a4944";
+      ctx.fillRect(x - 5, top - 3, 10, 3);
+      ctx.fillRect(x - 5, bottom, 10, 3);
+      // Each pluck turns the letter over to the other word.
+      const other = s.flips % 2 === 1;
+      ctx.fillStyle = other ? "#ff4d2e" : "#ecebe7";
+      ctx.fillText(other ? s.b : s.a, x, bottom + 34);
+    });
+    return alive;
+  }
+
+  function frame(now) {
+    if (draw(now)) requestAnimationFrame(frame);
+    else running = false;
+  }
+
+  function start() {
+    if (running) return;
+    running = true;
+    requestAnimationFrame(frame);
+  }
+
+  const local = (e) => {
+    const r = canvas.getBoundingClientRect();
+    return [e.clientX - r.left, performance.now()];
+  };
+
+  canvas.addEventListener("pointerdown", (e) => {
+    if (!audio) setSound(true);
+    const [x, t] = local(e);
+    prev = [x, t];
+    const i = Math.min(Math.max(Math.floor((x / W) * strings.length), 0), strings.length - 1);
+    if (Math.abs(x - xOf(i)) < 20) pluck(i, 0.5);
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    const [x, t] = local(e);
+    if (prev) {
+      const [px, pt] = prev;
+      const speed = Math.abs(x - px) / Math.max(t - pt, 4);
+      strings.forEach((_, i) => {
+        const sx = xOf(i);
+        if ((px < sx && x >= sx) || (px > sx && x <= sx)) pluck(i, Math.min(speed / 2.5, 1));
+      });
+    }
+    prev = [x, t];
+  });
+  const leave = () => { prev = null; };
+  // On touch screens audio may only start once the finger lifts.
+  canvas.addEventListener("click", () => {
+    if (on && audio && audio.state !== "running") audio.resume();
+  });
+  canvas.addEventListener("pointerup", () => {
+    if (on && audio && audio.state !== "running") audio.resume();
+  });
+  canvas.addEventListener("pointerleave", leave);
+  canvas.addEventListener("pointercancel", leave);
+  toggle.addEventListener("click", () => setSound(!on));
+
+  new ResizeObserver(() => {
+    [W, H] = fitCanvas(box, canvas, ctx);
+    draw(performance.now());
+  }).observe(box);
+})();
+
+/* ---------- count to ten ---------- */
+
+(() => {
+  const time = document.getElementById("tenTime");
+  const msg = document.getElementById("tenMsg");
+  const btn = document.getElementById("tenBtn");
+  const bestEl = document.getElementById("tenBest");
+  const GOAL = 10;
+  let started = 0;
+  let forgot = 0;
+  let best = load("tenBest") === null ? null : Number(load("tenBest"));
+
+  const renderBest = () => {
+    bestEl.textContent = best === null ? "" : best === 0 ? "最接近：剛好。" : `最接近：差 ${best.toFixed(2)} 秒。`;
+  };
+
+  function finish(text, line) {
+    clearTimeout(forgot);
+    started = 0;
+    time.textContent = text;
+    time.classList.remove("counting");
+    msg.textContent = line;
+    btn.textContent = "再一次";
+  }
+
+  btn.addEventListener("click", () => {
+    const now = performance.now();
+    if (!started) {
+      started = now;
+      time.textContent = "?.??";
+      time.classList.add("counting");
+      msg.textContent = "數。";
+      btn.textContent = "停";
+      forgot = setTimeout(() => finish("?.??", "你忘了。"), 60000);
+      return;
+    }
+    if (now - started < 400) return; // a double click, not an answer
+    const sec = Math.floor((now - started) / 10) / 100;
+    const off = Math.round(Math.abs(sec - GOAL) * 100) / 100;
+    const line =
+      off === 0 ? "剛好十秒。" :
+      off <= 0.15 ? `差 ${off.toFixed(2)} 秒。很準。` :
+      `${sec < GOAL ? "太快了" : "太慢了"}，差 ${off.toFixed(2)} 秒。`;
+    finish(sec.toFixed(2), line);
+    if (best === null || off < best) {
+      best = off;
+      store("tenBest", best);
+    }
+    renderBest();
+    if (Math.floor(sec * 10 + 1e-6) === 67) document.dispatchEvent(new CustomEvent("six7"));
+  });
+
+  renderBest();
 })();
 
 /* ---------- table of contents ---------- */

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>unnamed</title>
-  <meta name="claude:search" content="A dark, experimental single-page site that plays with the words NOTHING and UNNAMED. Particle text morphs between the two words on click and scatters around the cursor, letter tiles flip from one word to the other, and a spotlight reveals UNNAMED hidden under NOTHING. Visitors can type their own text, Chinese included, for the particles to spell. Also has scrolling marquee bands, a random name generator, an idle timer, a button that does nothing, a daily nothing forecast, a black hole that swallows words (including ones you type), letters to the void that dissolve when sent, a replay of your last visit's mouse path, a gacha machine that only gives out kinds of nothing, a drawing pad where lines fade away, a night sky made from the names you gave, an echo that fades your words, and a deep scroll into the abyss. A floating table of contents jumps between sections.">
+  <meta name="claude:search" content="A dark, playful single-page site about the words NOTHING and UNNAMED, titled in Traditional Chinese. Particle text morphs between words on click and accepts any text, Chinese included. Below it are small toys: a black hole that eats words, a character that shatters into a draggable puzzle, a spot-the-odd-one game, a gacha of nothing, plucked strings, an echo, a name maker whose names become stars, a fading drawing pad, a count-to-ten test and a deep scroll. A floating table of contents jumps between them.">
   <meta name="description" content="NOTHING ≈ UNNAMED — 一個還沒有名字的地方。">
   <meta name="theme-color" content="#0b0b0a">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0b0a'/%3E%3Ccircle cx='32' cy='32' r='15' fill='none' stroke='%23ff4d2e' stroke-width='6'/%3E%3Cpath d='M16 48 48 16' stroke='%23ecebe7' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -73,8 +73,31 @@
       <p class="note">用 / 隔開可以丟很多個。點空白處也能丟，滑鼠可以拖著黑洞走。吃越多越大，不吃會變小。</p>
     </section>
 
+    <section id="break" class="block reveal">
+      <h2 class="label">04 — 拆一個字</h2>
+      <div class="board" id="breakBox">
+        <canvas id="breakCanvas" aria-label="一個字，拆開後可以把碎片拖回原位"></canvas>
+      </div>
+      <form class="name-form" id="breakForm">
+        <input id="breakInput" maxlength="12" placeholder="寫一個字" autocomplete="off" aria-label="要拆的字">
+        <button type="submit" class="primary">拆開</button>
+        <button type="button" class="ghost" id="breakBack" hidden>拼回去</button>
+      </form>
+      <p class="note" id="breakMsg" aria-live="polite">點一下就會碎。</p>
+    </section>
+
+    <section id="odd" class="block reveal">
+      <h2 class="label">05 — 找一個不一樣的</h2>
+      <div class="odd-grid" id="oddGrid"></div>
+      <div class="odd-row">
+        <button type="button" class="ghost" id="oddNone">沒有</button>
+        <p class="odd-msg" id="oddMsg" aria-live="polite">找一個不一樣的。</p>
+      </div>
+      <p class="note" id="oddStat"></p>
+    </section>
+
     <section id="gacha" class="block reveal">
-      <h2 class="label">04 — 抽一個</h2>
+      <h2 class="label">06 — 抽一個</h2>
       <div class="gacha">
         <div class="gcard" id="gcard" data-r="">
           <div class="gcard-inner">
@@ -94,8 +117,25 @@
       </div>
     </section>
 
+    <section id="ten" class="block reveal">
+      <h2 class="label">07 — 數十秒</h2>
+      <div class="ten-time" id="tenTime" aria-live="polite">10.00</div>
+      <p class="idle-msg" id="tenMsg">在心裡數，數到十就停。</p>
+      <button type="button" class="primary" id="tenBtn">開始</button>
+      <p class="note" id="tenBest"></p>
+    </section>
+
+    <section id="strings" class="block reveal">
+      <h2 class="label">08 — 彈一彈</h2>
+      <div class="board strings" id="strBox">
+        <canvas id="strCanvas" aria-label="七條弦，劃過去會響"></canvas>
+      </div>
+      <p class="note" id="strNote">劃過去。點一下才有聲音。</p>
+      <button type="button" class="ghost" id="strSound" aria-pressed="false">開聲音</button>
+    </section>
+
     <section id="echo" class="block reveal">
-      <h2 class="label">05 — 說一些話</h2>
+      <h2 class="label">09 — 說一些話</h2>
       <form class="name-form" id="echoForm">
         <input id="echoInput" maxlength="30" placeholder="說一些話" autocomplete="off" aria-label="要說的話">
         <button type="submit" class="primary">說</button>
@@ -104,7 +144,7 @@
     </section>
 
     <section id="names" class="block reveal">
-      <h2 class="label">06 — 取一個名字</h2>
+      <h2 class="label">10 — 取一個名字</h2>
       <output class="name-out" id="nameOut">（未命名）</output>
       <form class="name-form" id="nameForm">
         <input id="nameInput" maxlength="24" placeholder="取一個名字" autocomplete="off" aria-label="名字">
@@ -116,15 +156,15 @@
     </section>
 
     <section id="stars" class="block reveal">
-      <h2 class="label">07 — 看星星</h2>
+      <h2 class="label">11 — 看星星</h2>
       <div class="sky" id="sky">
-        <canvas id="skyCanvas" aria-label="夜空，06 取過的名字會變成星星"></canvas>
+        <canvas id="skyCanvas" aria-label="夜空，取過的名字會變成星星"></canvas>
       </div>
       <p class="note" id="skyNote"></p>
     </section>
 
     <section id="letter" class="block reveal">
-      <h2 class="label">08 — 寫一封信</h2>
+      <h2 class="label">12 — 寫一封信</h2>
       <form class="letter" id="letterForm">
         <div class="letter-wrap">
           <textarea id="letterText" rows="5" maxlength="400" placeholder="寫一些東西" aria-label="信的內容"></textarea>
@@ -136,7 +176,7 @@
     </section>
 
     <section id="draw" class="block reveal">
-      <h2 class="label">09 — 畫一些東西</h2>
+      <h2 class="label">13 — 畫一些東西</h2>
       <div class="pad" id="pad">
         <canvas id="padCanvas" aria-label="畫板，畫上去的線幾秒後會消失"></canvas>
       </div>
@@ -144,13 +184,13 @@
     </section>
 
     <section id="button" class="block reveal center">
-      <h2 class="label">10 — 按一下</h2>
+      <h2 class="label">14 — 按一下</h2>
       <button id="count" class="nothing-btn" type="button" aria-describedby="countNote">0</button>
       <p class="note" id="countNote">按了 <span id="countText">0</span> 次。沒事發生。</p>
     </section>
 
     <section id="still" class="block reveal">
-      <h2 class="label">11 — 不要動</h2>
+      <h2 class="label">15 — 不要動</h2>
       <div class="idle" id="idle">
         <div class="idle-time" id="idleTime">00:00.0</div>
         <p class="idle-msg" id="idleMsg">別動。</p>
@@ -159,7 +199,7 @@
     </section>
 
     <section class="block reveal" id="forecast">
-      <h2 class="label">12 — 看今天</h2>
+      <h2 class="label">16 — 看今天</h2>
       <div class="fc">
         <div>
           <div class="fc-index"><span id="fcIndex">0</span><small>%</small></div>
@@ -172,7 +212,7 @@
     </section>
 
     <section id="ghost" class="block reveal">
-      <h2 class="label">13 — 看看上一次</h2>
+      <h2 class="label">17 — 看看上一次</h2>
       <p class="ghost-stat" id="ghostLast">第一次來。</p>
       <p class="ghost-now">這一次：走了 <strong id="ghostNow">0.00</strong> 公尺。</p>
       <button type="button" class="ghost" id="ghostReplay" hidden>再看一次</button>

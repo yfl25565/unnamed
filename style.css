@@ -980,6 +980,109 @@ body {
   from { opacity: 0; filter: blur(8px); }
 }
 
+/* ---------- break a character, strings ---------- */
+
+.board {
+  position: relative;
+  height: clamp(320px, 46vw, 460px);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.board canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.board.strings {
+  height: clamp(280px, 36vw, 380px);
+  touch-action: pan-y;
+}
+
+#strSound { margin-top: 1.25rem; }
+
+/* ---------- find the odd one ---------- */
+
+.odd-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
+  gap: clamp(3px, 0.8vw, 8px);
+  max-width: 34rem;
+}
+
+.odd-grid button {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: clamp(6px, 1vw, 12px);
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  font-size: min(calc(56vw / var(--n, 3)), calc(18rem / var(--n, 3)));
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+@media (hover: hover) {
+  .odd-grid button:hover { border-color: var(--fg); }
+}
+
+.odd-grid button.hit {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.odd-grid button.miss {
+  color: var(--muted);
+  animation: odd-shake 0.3s linear;
+}
+
+@keyframes odd-shake {
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+
+.odd-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.25rem;
+  margin-top: 1.25rem;
+}
+
+.odd-msg { margin: 0; }
+
+/* ---------- count to ten ---------- */
+
+.ten-time {
+  font-family: var(--mono);
+  font-size: clamp(3rem, 14vw, 9rem);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.ten-time.counting { color: #4a4944; }
+
+#tenBtn {
+  min-width: 7rem;
+  margin-top: 1.5rem;
+}
+
 /* ---------- inverted easter egg ---------- */
 
 html { transition: filter 0.6s; }
@@ -1151,7 +1254,7 @@ footer {
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .gcard[data-r="SSR"] .gfront, .echo-line,
+  .gcard[data-r="SSR"] .gfront, .echo-line, .odd-grid button.miss,
   .grain, .scroll-cue, .track, .six7, .six7-side, .six7-text, .six7-rain, .nothing-btn.six7-btn { animation: none; }
   .js .reveal { transition: none; }
 }
